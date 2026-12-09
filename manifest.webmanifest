@@ -1,0 +1,10 @@
+{
+  "name": "Angel Score",
+  "short_name": "Angel Score",
+  "description": "Pronósticos estadísticos de fútbol y baloncesto",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0b3a9e",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

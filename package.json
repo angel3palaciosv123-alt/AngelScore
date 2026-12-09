@@ -1,0 +1,13 @@
+{
+  "name": "angel-score",
+  "version": "2.0.0",
+  "description": "Pronósticos estadísticos de fútbol y baloncesto con datos públicos de ESPN.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "update": "node scripts/update.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/selftest.mjs"
+  }
+}

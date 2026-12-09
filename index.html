@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Angel Score · Pronósticos de fútbol y baloncesto</title>
+  <meta name="claude:search" content="Angel Score es una app web de pronósticos estadísticos de fútbol y baloncesto en blanco y azul, con modo oscuro. Se desliza entre secciones, muestra recomendaciones en carrusel con fotos de jugadores, permite ajustar la línea de cada apuesta, armar combinadas y revisar el historial de aciertos de Angel IA.">
+  <meta name="description" content="Pronósticos estadísticos de fútbol y baloncesto: probabilidades, props de jugadores, combinadas e historial de aciertos.">
+  <meta name="theme-color" content="#0a2a7a">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>try{const t=localStorage.getItem('as_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#destacados" aria-label="Angel Score">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a2a7a"/><stop offset="1" stop-color="#1f5eff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><path d="M14 46 L28 18 L36 34 L42 26 L50 46" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="42" cy="26" r="4.5" fill="#38bdf8"/></svg>
+      <b>Angel <span>Score</span></b>
+    </a>
+    <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+    <div class="top-actions">
+      <span class="updated" id="updated"></span>
+      <button class="ibtn" id="searchBtn" aria-label="Buscar"></button>
+      <button class="ibtn" id="themeBtn" aria-label="Cambiar tema"></button>
+    </div>
+  </header>
+
+  <div class="pager" id="pager">
+    <section class="page" id="pg-destacados" data-page="destacados"></section>
+    <section class="page" id="pg-partidos" data-page="partidos"></section>
+    <section class="page" id="pg-ia" data-page="ia"></section>
+    <section class="page" id="pg-historial" data-page="historial"></section>
+    <section class="page" id="pg-metodo" data-page="metodo"></section>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="Secciones"></nav>
+
+  <button class="fab" id="ticketBtn" aria-label="Mi combinada"></button>
+
+  <div class="scrim" id="scrim"></div>
+  <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Detalle del partido"></aside>
+  <aside class="sheet small" id="ticket" role="dialog" aria-modal="true" aria-label="Mi combinada"></aside>
+  <div class="search" id="search" role="dialog" aria-modal="true" aria-label="Buscar"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="assets/app.js" defer></script>
+</body>
+</html>

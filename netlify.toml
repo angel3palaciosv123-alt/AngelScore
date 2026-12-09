@@ -1,0 +1,11 @@
+# Opcional: si prefieres Netlify en vez de GitHub Pages.
+# Netlify publica la carpeta raíz tal cual (no hay build). Cada vez que GitHub Actions
+# guarde datos nuevos en /data, Netlify vuelve a publicar solo.
+[build]
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "no-cache"
