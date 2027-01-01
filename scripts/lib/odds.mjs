@@ -18,7 +18,9 @@ async function call(url) {
 
 /** Descarga las cuotas una sola vez por partido (cuida los 500 créditos gratis del mes). */
 export async function fetchOdds(matches, cache, apiKey, now) {
-  const want = matches.filter((m) => m.state === 'pre' && !cache[m.id] && new Date(m.date) > now && new Date(m.date) - now < 14 * 36e5);
+  const want = matches.filter((m) => m.state === 'pre' && new Date(m.date) > now && new Date(m.date) - now < 24 * 36e5
+    // si la casa aún no había publicado líneas, se reintenta 6 horas después
+    && (!cache[m.id] || (!cache[m.id].rows.length && now - new Date(cache[m.id].fetchedAt) > 6 * 36e5)));
   if (!apiKey || !want.length) return cache;
   const list = await call(`${API}/events?apiKey=${apiKey}`);
   if (!list) return cache;
