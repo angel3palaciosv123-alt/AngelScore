@@ -1,0 +1,1 @@
+{ "functions": { "api/asistente.js": { "includeFiles": "data/matches.json", "maxDuration": 30 } } }

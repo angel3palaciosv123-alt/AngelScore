@@ -58,7 +58,7 @@ DATOS: ${JSON.stringify(compact)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, responseMimeType: 'application/json', maxOutputTokens: 600 } }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, responseMimeType: 'application/json', maxOutputTokens: 2000 } }),
     });
     if (!res.ok) { console.warn('  ! Gemini respondió', res.status, (await res.text()).slice(0, 200)); return null; }
     const data = await res.json();

@@ -135,7 +135,7 @@ await writeJson('odds.json', odds);
 
 // ---------------------------------------------------------------- 4. Angel IA
 const apiKey = process.env.GEMINI_API_KEY || '';
-const aiModel = process.env.GEMINI_MODEL || cfg.ai?.model || 'gemini-2.5-flash';
+const aiModel = process.env.GEMINI_MODEL || cfg.ai?.model || 'gemini-3.8-flash';
 let aiCalls = 0;
 for (const m of toPredict) {
   const pred = predictions[m.id];

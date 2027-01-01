@@ -461,6 +461,33 @@
       <p style="margin-top:8px;font-size:13px;color:var(--ink-2)">${esc(p.why)}</p>
       <div class="res ${m.state === 'in' ? 'live' : 'pend'}">${m.state === 'in' ? `<span class="tag live">${esc(m.clock || 'En vivo')}</span>` : '<span class="tag pend">Esperando el partido</span>'}${m.state === 'pre' ? addBtn(pickSel(p, m)) : ''}</div></div></div></div>`;
   }
+  // chat con el asistente (funciona en Vercel: /api/asistente)
+  const CHAT = [];
+  let chatBusy = false;
+  function chatBox() {
+    const msgs = CHAT.map((m) => `<p style="margin:0 0 10px;white-space:pre-wrap;${m.role === 'user' ? 'text-align:right;font-weight:700' : ''}">${esc(m.text)}</p>`).join('');
+    return `<div class="box" id="asist"><h3>Pregúntale a Angel IA<small>Con los datos de hoy</small></h3>${msgs}${chatBusy ? '<p style="color:var(--muted)">Pensando…</p>' : ''}
+      <form id="askForm" class="row" style="flex-wrap:nowrap"><div class="field" style="flex:1"><input id="ask" maxlength="400" placeholder="¿Qué combinada armo hoy?" autocomplete="off" enterkeyhint="send"></div><button class="btn" ${chatBusy ? 'disabled' : ''}>Enviar</button></form></div>`;
+  }
+  const paintChat = () => { const el = $('#asist'); if (el) el.replaceWith(html2el(chatBox())); };
+  async function ask(text) {
+    chatBusy = true; CHAT.push({ role: 'user', text }); paintChat();
+    let answer;
+    try {
+      const r = await fetch('api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: CHAT.filter((m) => !m.error) }) });
+      const j = await r.json();
+      answer = r.ok ? { role: 'model', text: j.text } : { role: 'model', text: j.error, error: true };
+    } catch {
+      answer = { role: 'model', text: 'El asistente solo funciona en la versión publicada en Vercel.', error: true };
+    }
+    chatBusy = false; CHAT.push(answer); paintChat();
+  }
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'askForm') return;
+    e.preventDefault();
+    const text = $('#ask').value.trim();
+    if (text && !chatBusy) ask(text);
+  });
   function renderIA() {
     const el = $('#pg-ia');
     if (!S.loaded) { el.innerHTML = '<div class="sk" style="height:420px"></div>'; return; }
@@ -471,6 +498,7 @@
     const sum = S.history.summary;
     const src = S.meta?.ai?.provider === 'gemini' ? `Redacta con Gemini (${esc(S.meta.ai.model)})` : 'Análisis estadístico propio';
     let html = `<div class="sec"><div><h2>Angel IA</h2><p>Lee cada partido, recomienda y después revisa si acertó. ${src}.</p></div></div>
+      ${chatBox()}
       <div class="chips">${[['all', 'Todo'], ['pend', `Pendientes · ${pend.length}`], ['hit', `Aciertos · ${sum?.hits || 0}`], ['miss', `Fallos · ${(sum?.total || 0) - (sum?.hits || 0)}`]].map(([v, l]) => `<button class="chip ${S.feed === v ? 'on' : ''}" data-feed="${v}">${l}</button>`).join('')}</div>
       <div class="chat" style="margin-top:14px">`;
     if ((S.feed === 'all' || S.feed === 'pend') && pend.length) html += `<span class="day">Próximos partidos</span>` + pend.slice(0, S.feed === 'pend' ? 300 : 12).map(({ p, m }) => chatPending(p, m)).join('');
