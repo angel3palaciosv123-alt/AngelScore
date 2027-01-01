@@ -9,6 +9,7 @@ import { scoreboardUrl, summaryUrl, scheduleUrl, parseScoreboard, parseTeamSched
 import { parseBasketballSummary, buildTeamProfileBK, buildPlayerPoolBK, predictBasketball, paramsFor } from './lib/basketball.mjs';
 import { gradePick, summarizeHistory } from './lib/grading.mjs';
 import { localPreview, localReview, geminiPreview, hashPred } from './lib/ai.mjs';
+import { fetchOdds, applyOdds } from './lib/odds.mjs';
 import { mean } from './lib/stats.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,6 +125,13 @@ for (const item of gathered) {
   }
 }
 log(`  ${Object.keys(predictions).length} pronósticos listos`);
+
+// cuotas reales (solo si existe el secreto ODDS_API_KEY)
+const odds = await readJson('odds.json', {});
+await fetchOdds(toPredict.filter((m) => predictions[m.id]), odds, process.env.ODDS_API_KEY || '', NOW);
+for (const m of toPredict) if (predictions[m.id]) applyOdds(m, predictions[m.id], odds[m.id]);
+for (const [id, o] of Object.entries(odds)) if (NOW - new Date(o.date) > 3 * 864e5) delete odds[id];
+await writeJson('odds.json', odds);
 
 // ---------------------------------------------------------------- 4. Angel IA
 const apiKey = process.env.GEMINI_API_KEY || '';

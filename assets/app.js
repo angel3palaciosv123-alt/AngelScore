@@ -333,30 +333,30 @@
       if (m.state !== 'pre') continue;
       const t = new Date(m.date).getTime();
       if (t <= now || t - now > 36 * 36e5) continue;
-      for (const p of m.prediction?.picks || []) if (p.prob >= 0.72 && p.prob <= 0.85) pool.push({ p, m });
+      for (const p of m.prediction?.picks || []) if (p.odds || (p.prob >= 0.72 && p.prob <= 0.85)) pool.push({ p, m, o: p.odds || 1 / p.prob });
     }
-    pool.sort((a, b) => b.p.prob - a.p.prob);
+    pool.sort((a, b) => !!b.p.odds - !!a.p.odds || b.p.prob - a.p.prob);
     const legs = [], used = {};
-    let prob = 1;
+    let prob = 1, total = 1;
     // primero una por partido (independientes); si no alcanza, hasta dos
     for (const maxPerGame of [1, 2]) {
       for (const x of pool) {
-        if (1 / prob >= 2) break;
+        if (total >= 2) break;
         const who = x.p.player?.id || x.p.team?.id;
         if (who && legs.some((l) => (l.p.player?.id || l.p.team?.id) === who)) continue;
-        if (legs.includes(x) || (used[x.m.id] || 0) >= maxPerGame || 1 / (prob * x.p.prob) > 3) continue;
-        legs.push(x); used[x.m.id] = (used[x.m.id] || 0) + 1; prob *= x.p.prob;
+        if (legs.includes(x) || (used[x.m.id] || 0) >= maxPerGame || total * x.o > 3) continue;
+        legs.push(x); used[x.m.id] = (used[x.m.id] || 0) + 1; prob *= x.p.prob; total *= x.o;
       }
     }
-    return 1 / prob >= 2 ? { legs, prob, sameGame: Object.values(used).some((n) => n > 1) } : null;
+    return total >= 2 ? { legs, prob, total, real: legs.every((l) => l.p.odds), sameGame: Object.values(used).some((n) => n > 1) } : null;
   }
   function comboBox() {
     const c = safeCombo();
     if (!c) return `<div class="sec"><div><h2>Combinada del día</h2></div></div>${empty('Hoy no alcanza para cuota 2', 'No hay suficientes líneas seguras en las próximas 36 horas. Mejor no forzarla.')}`;
     return `<div class="sec"><div><h2>Combinada del día</h2><p>Líneas bajas, cuota total entre 2 y 3</p></div></div>
-      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b>${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>@${odd(p.prob)}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
-        <div class="tk-sum"><div><small>Probabilidad de acertar todas</small><b>${pct(c.prob)}</b></div><div><small>Cuota justa</small><b>${odd(c.prob)}</b></div></div>
-        <p style="margin:10px 0;color:var(--muted);font-size:13px">Falla ${pct(1 - c.prob)} de las veces según el modelo. Compara con la cuota real de tu casa.${c.sameGame ? ' Hay selecciones del mismo partido: la probabilidad es aproximada.' : ''}</p>
+      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b>${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
+        <div class="tk-sum"><div><small>Probabilidad de acertar todas</small><b>${pct(c.prob)}</b></div><div><small>${c.real ? 'Cuota real' : 'Cuota estimada'}</small><b>${oddN(c.total)}</b></div></div>
+        <p style="margin:10px 0;color:var(--muted);font-size:13px">Falla ${pct(1 - c.prob)} de las veces según el modelo. ${c.real ? 'Confirma la cuota en tu casa antes de apostar.' : 'Sin cuota de casa en todas las selecciones: compárala en Betano.'}${c.sameGame ? ' Hay selecciones del mismo partido: la probabilidad es aproximada.' : ''}</p>
         <button class="btn" data-use-combo>Usar esta combinada</button></div>`;
   }
   function probBar(m) {

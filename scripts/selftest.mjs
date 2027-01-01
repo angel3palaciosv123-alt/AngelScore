@@ -15,7 +15,7 @@ const kickoff = new Date(T.getTime() + 20 * 36e5).toISOString();
 function run(phase, now) {
   execFileSync(process.execPath, ['--import', './scripts/test/mock-fetch.mjs', 'scripts/update.mjs'], {
     cwd: ROOT, stdio: 'inherit',
-    env: { ...process.env, AS_NOW: now.toISOString(), MOCK_PHASE: phase, MOCK_KICKOFF: kickoff, AS_DATA_DIR: dataDir, AS_CACHE_DIR: path.join(tmp, 'cache'), GEMINI_API_KEY: '' },
+    env: { ...process.env, AS_NOW: now.toISOString(), MOCK_PHASE: phase, MOCK_KICKOFF: kickoff, AS_DATA_DIR: dataDir, AS_CACHE_DIR: path.join(tmp, 'cache'), GEMINI_API_KEY: '', ODDS_API_KEY: '' },
   });
 }
 const read = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));
