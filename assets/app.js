@@ -467,7 +467,7 @@
   function chatBox() {
     const msgs = CHAT.map((m) => `<p style="margin:0 0 10px;white-space:pre-wrap;${m.role === 'user' ? 'text-align:right;font-weight:700' : ''}">${esc(m.text)}</p>`).join('');
     return `<div class="box" id="asist"><h3>Pregúntale a Angel IA<small>Con los datos de hoy</small></h3>${msgs}${chatBusy ? '<p style="color:var(--muted)">Pensando…</p>' : ''}
-      <form id="askForm" class="row" style="flex-wrap:nowrap"><div class="field" style="flex:1"><input id="ask" maxlength="400" placeholder="¿Qué combinada armo hoy?" autocomplete="off" enterkeyhint="send"></div><button class="btn" ${chatBusy ? 'disabled' : ''}>Enviar</button></form></div>`;
+      <form id="askForm" class="row" style="flex-wrap:nowrap"><div class="field" style="flex:1">${icon('ai')}<input id="ask" maxlength="400" placeholder="Escribe tu pregunta" autocomplete="off" enterkeyhint="send"></div><button class="btn" ${chatBusy ? 'disabled' : ''}>Enviar</button></form></div>`;
   }
   const paintChat = () => { const el = $('#asist'); if (el) el.replaceWith(html2el(chatBox())); };
   async function ask(text) {
