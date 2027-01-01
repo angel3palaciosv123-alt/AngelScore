@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 
 const CACHE_DIR = process.env.AS_CACHE_DIR || '.cache/espn';
 const MAX_CONCURRENCY = Number(process.env.AS_CONCURRENCY || 6);
-const UA = 'Mozilla/5.0 (AngelScore; +https://github.com)';
+const UA = 'Mozilla/5.0 (NBAScore; +https://github.com)';
 
 export const stats = { requests: 0, cacheHits: 0, errors: 0 };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,9 +54,10 @@ export async function getJson(url, { ttlMs = 0, retries = 3 } = {}) {
       try {
         stats.requests++;
         const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
-        if (res.status === 404 || res.status === 400) return null;
+        if (res.status === 404) return null;
+        if (res.status === 400) { stats.errors++; console.warn('  ! HTTP 400', url); return null; }
         if (res.status === 429 || res.status >= 500) throw new Error('HTTP ' + res.status);
-        if (!res.ok) return null;
+        if (!res.ok) { stats.errors++; console.warn('  ! HTTP', res.status, url); return null; }
         const data = await res.json();
         if (ttlMs) await writeCache(url, data);
         return data;

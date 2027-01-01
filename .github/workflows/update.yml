@@ -1,4 +1,4 @@
-name: Actualizar datos de Angel Score
+name: Actualizar datos de NBA Score
 
 on:
   schedule:
@@ -14,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: angel-score-update
+  group: nba-score-update
   cancel-in-progress: false
 
 jobs:
@@ -46,8 +46,8 @@ jobs:
 
       - name: Guardar resultados en el repositorio
         run: |
-          git config user.name "angel-score-bot"
-          git config user.email "angel-score-bot@users.noreply.github.com"
+          git config user.name "nba-score-bot"
+          git config user.email "nba-score-bot@users.noreply.github.com"
           git add data
           if git diff --cached --quiet; then
             echo "Sin cambios"

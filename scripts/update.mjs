@@ -1,4 +1,4 @@
-// Angel Score — actualizador de datos.
+// NBA Score — actualizador de datos.
 // Descarga partidos de ESPN, calcula pronósticos, califica los partidos terminados y escribe /data/*.json.
 // Uso: node scripts/update.mjs   (no necesita dependencias, Node 20+)
 import fs from 'node:fs/promises';
@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getJson, mapLimit, pruneCache, stats as httpStats } from './lib/http.mjs';
 import { scoreboardUrl, summaryUrl, scheduleUrl, parseScoreboard, parseTeamSchedule, parseInjuries, summaryStatus } from './lib/espn.mjs';
-import { parseSoccerSummary, parseLastFive, parseLineups, buildTeamProfile, buildPlayerPool, predictSoccer, SOCCER_PRIORS } from './lib/soccer.mjs';
 import { parseBasketballSummary, buildTeamProfileBK, buildPlayerPoolBK, predictBasketball, paramsFor } from './lib/basketball.mjs';
 import { gradePick, summarizeHistory } from './lib/grading.mjs';
 import { localPreview, localReview, geminiPreview, hashPred } from './lib/ai.mjs';
@@ -36,22 +35,25 @@ const log = (...a) => console.log(...a);
 // ---------------------------------------------------------------- 1. Partidos
 const from = ymd(new Date(NOW.getTime() - cfg.daysBack * 864e5));
 const to = ymd(new Date(NOW.getTime() + cfg.daysAhead * 864e5));
-log(`Angel Score · ventana ${from} → ${to}`);
+log(`NBA Score · ventana ${from} → ${to}`);
 
-const leagueCfgs = [
-  ...cfg.soccer.map((l) => ({ ...l, sport: 'soccer' })),
-  ...cfg.basketball.map((l) => ({ ...l, sport: 'basketball' })),
-];
-const boards = await mapLimit(leagueCfgs, 6, async (l) => {
-  const json = await getJson(scoreboardUrl(l.sport, l.slug, from, to), { ttlMs: 0 });
-  return { cfg: l, ...parseScoreboard(json, l.sport, l.slug) };
+const leagueCfgs = cfg.basketball.map((l) => ({ ...l, sport: 'basketball' }));
+const days = [];
+for (let d = -cfg.daysBack; d <= cfg.daysAhead; d++) days.push(ymd(new Date(NOW.getTime() + d * 864e5)));
+const boards = await mapLimit(leagueCfgs.flatMap((l) => days.map((day) => ({ l, day }))), 4, async ({ l, day }) => {
+  const json = await getJson(scoreboardUrl(l.sport, l.slug, day), { ttlMs: 0 });
+  return { ok: !!json, cfg: l, ...parseScoreboard(json, l.sport, l.slug) };
 });
+if (!boards.some((b) => b?.ok)) {
+  console.error('ESPN no respondió en ningún día: se conservan los datos anteriores.');
+  process.exit(1);
+}
 
 const leagues = [];
 const matchMap = new Map();
 for (const b of boards) {
   if (!b || !b.matches.length) continue;
-  leagues.push({ ...b.league, priority: b.cfg.priority });
+  if (!leagues.some((l) => l.slug === b.league.slug)) leagues.push({ ...b.league, priority: b.cfg.priority });
   for (const m of b.matches) if (!matchMap.has(m.id)) matchMap.set(m.id, { ...m, priority: b.cfg.priority });
 }
 const matches = [...matchMap.values()].sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -74,30 +76,6 @@ const toPredict = matches
   })
   .slice(0, cfg.maxPredictionsPerRun);
 log(`  calculando ${toPredict.length} pronósticos…`);
-
-async function soccerSummary(id, league, ttlMs) {
-  return (await getJson(summaryUrl('soccer', league, id), { ttlMs })) || (league !== 'all' ? await getJson(summaryUrl('soccer', 'all', id), { ttlMs }) : null);
-}
-
-async function gatherSoccer(m) {
-  const sum = await soccerSummary(m.id, m.league, 20 * MIN);
-  if (!sum) return null;
-  const last = parseLastFive(sum);
-  const N = cfg.lookback.soccer;
-  const rh = (last[m.home.id] || []).slice(0, N), ra = (last[m.away.id] || []).slice(0, N);
-  if (rh.length < 2 || ra.length < 2) return null;
-  const ids = [...new Set([...rh, ...ra].map((e) => e.id))];
-  const games = {};
-  await mapLimit(ids, 4, async (id) => {
-    const s = await getJson(summaryUrl('soccer', 'all', id), { ttlMs: Infinity }) || await getJson(summaryUrl('soccer', m.league, id), { ttlMs: Infinity });
-    const g = parseSoccerSummary(s);
-    if (g) games[id] = g;
-  });
-  const home = buildTeamProfile(m.home.id, rh, games);
-  const away = buildTeamProfile(m.away.id, ra, games);
-  const pools = { [m.home.id]: buildPlayerPool(m.home.id, rh, games), [m.away.id]: buildPlayerPool(m.away.id, ra, games) };
-  return { home, away, pools, lineups: parseLineups(sum), injuries: parseInjuries(sum) };
-}
 
 async function gatherBasketball(m) {
   const N = cfg.lookback.basketball;
@@ -122,24 +100,17 @@ async function gatherBasketball(m) {
   };
 }
 
-const gathered = await mapLimit(toPredict, 3, async (m) => ({ m, ctx: m.sport === 'soccer' ? await gatherSoccer(m) : await gatherBasketball(m) }));
+const gathered = await mapLimit(toPredict, 3, async (m) => ({ m, ctx: await gatherBasketball(m) }));
 
-// promedios por liga (calibran el modelo con la propia muestra)
+// promedio de puntos de la liga (calibra el modelo con la propia muestra)
 const leagueBase = {};
 for (const { m, ctx } of gathered.filter((x) => x?.ctx)) {
-  const b = (leagueBase[m.league] ||= { goals: [], corners: [], cards: [], shots: [], sot: [], pts: [] });
-  for (const p of [ctx.home, ctx.away]) {
-    if (m.sport === 'soccer') { b.goals.push(p.gf); b.corners.push(p.cf); b.cards.push(p.cardsF); b.shots.push(p.shotsF); b.sot.push(p.sotF); }
-    else b.pts.push(p.pf);
-  }
+  for (const p of [ctx.home, ctx.away]) (leagueBase[m.league] ||= []).push(p.pf);
 }
 function baseFor(league) {
-  const b = leagueBase[league] || {};
-  const pick = (arr, prior, minN = 6) => { const v = (arr || []).filter((x) => x != null); return v.length >= minN ? mean(v) * 0.7 + prior * 0.3 : prior; };
-  return {
-    goals: pick(b.goals, SOCCER_PRIORS.goals), corners: pick(b.corners, SOCCER_PRIORS.corners), cards: pick(b.cards, SOCCER_PRIORS.cards),
-    shots: pick(b.shots, SOCCER_PRIORS.shots), sot: pick(b.sot, SOCCER_PRIORS.sot), pts: pick(b.pts, paramsFor(league).avg),
-  };
+  const v = (leagueBase[league] || []).filter((x) => x != null);
+  const prior = paramsFor(league).avg;
+  return v.length >= 6 ? mean(v) * 0.7 + prior * 0.3 : prior;
 }
 
 const predictions = {};
@@ -147,10 +118,7 @@ for (const item of gathered) {
   if (!item?.ctx) continue;
   const { m, ctx } = item;
   try {
-    const base = baseFor(m.league);
-    predictions[m.id] = m.sport === 'soccer'
-      ? predictSoccer(m, { ...ctx, base })
-      : predictBasketball(m, { ...ctx, leagueAvg: base.pts });
+    predictions[m.id] = predictBasketball(m, { ...ctx, leagueAvg: baseFor(m.league) });
   } catch (err) {
     console.warn('  ! no se pudo predecir', m.name, err.message);
   }
@@ -195,7 +163,7 @@ await mapLimit(pending, 4, async (e) => {
   const postponed = b && b.state === 'post' && !b.completed;
   const sum = postponed ? null : await getJson(summaryUrl(e.sport, e.league, e.id), { ttlMs: 0 });
   const st = summaryStatus(sum);
-  const game = e.sport === 'soccer' ? parseSoccerSummary(sum, e.league) : parseBasketballSummary(sum, e.league);
+  const game = parseBasketballSummary(sum, e.league);
   const finished = game && (st.completed || game.completed);
   const tooOld = NOW - new Date(e.date) > 10 * 864e5;
   if (!finished && !postponed && !tooOld) return; // aún no hay resultado definitivo

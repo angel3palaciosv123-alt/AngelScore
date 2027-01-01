@@ -16,20 +16,8 @@ export function gradePick(pick, game) {
   if (!home || !away || home.score == null || away.score == null) return { result: 'void', actual: null, text: 'Sin resultado' };
   const hs = home.score, as = away.score;
   const score = `${hs}-${as}`;
-  const sum = (k) => {
-    const a = home.stats?.[k], b = away.stats?.[k];
-    return a == null || b == null ? null : a + b;
-  };
 
   switch (g.type) {
-    case 'result': {
-      const r = hs > as ? 'home' : hs < as ? 'away' : 'draw';
-      return { result: r === g.pick ? 'hit' : 'miss', actual: score, text: `Final ${score}` };
-    }
-    case 'doubleChance': {
-      const r = hs > as ? '1' : hs < as ? '2' : 'X';
-      return { result: g.pick.includes(r) ? 'hit' : 'miss', actual: score, text: `Final ${score}` };
-    }
     case 'moneyline': {
       const r = hs > as ? 'home' : 'away';
       return { result: r === g.pick ? 'hit' : 'miss', actual: score, text: `Final ${score}` };
@@ -39,32 +27,20 @@ export function gradePick(pick, game) {
       const v = m + g.line;
       return { result: v === 0 ? 'void' : v > 0 ? 'hit' : 'miss', actual: score, text: `Final ${score}` };
     }
-    case 'totalGoals':
+    case 'teamPoints': {
+      const v = g.pick === 'home' ? hs : as;
+      return { result: v > g.line ? 'hit' : 'miss', actual: v, text: `${v} puntos (${score})` };
+    }
     case 'totalPoints': {
       const t = hs + as;
-      return { result: t === g.line ? 'void' : ou(t, g.side, g.line) ? 'hit' : 'miss', actual: t, text: `${t} ${g.type === 'totalGoals' ? 'goles' : 'puntos'} (${score})` };
-    }
-    case 'btts': {
-      const yes = hs > 0 && as > 0;
-      return { result: (g.pick === 'yes') === yes ? 'hit' : 'miss', actual: score, text: `Final ${score}` };
-    }
-    case 'totalCorners': {
-      const t = sum('wonCorners');
-      if (t == null) return { result: 'void', actual: null, text: 'ESPN no publicó córners' };
-      return { result: ou(t, g.side, g.line) ? 'hit' : 'miss', actual: t, text: `${t} córners` };
-    }
-    case 'totalCards': {
-      const y = sum('yellowCards');
-      if (y == null) return { result: 'void', actual: null, text: 'ESPN no publicó tarjetas' };
-      const t = y + (sum('redCards') || 0);
-      return { result: ou(t, g.side, g.line) ? 'hit' : 'miss', actual: t, text: `${t} tarjetas` };
+      return { result: t === g.line ? 'void' : ou(t, g.side, g.line) ? 'hit' : 'miss', actual: t, text: `${t} puntos (${score})` };
     }
     case 'playerStat': {
       const p = game.players?.[g.athleteId];
       if (!p || !p.played) return { result: 'void', actual: null, text: 'No jugó' };
       const v = p.stats?.[g.stat];
       if (v == null) return { result: 'void', actual: null, text: 'Sin estadística' };
-      const names = { shots: 'remates', sot: 'remates a puerta', goals: 'goles', pts: 'puntos', reb: 'rebotes', ast: 'asistencias', '3pm': 'triples', pra: 'PRA' };
+      const names = { pts: 'puntos', reb: 'rebotes', ast: 'asistencias', '3pm': 'triples', pra: 'PRA' };
       return { result: v > g.line ? 'hit' : 'miss', actual: v, text: `${v} ${names[g.stat] || g.stat}` };
     }
     default:

@@ -1,7 +1,7 @@
 {
-  "name": "angel-score",
+  "name": "nba-score",
   "version": "2.0.0",
-  "description": "Pronósticos estadísticos de fútbol y baloncesto con datos públicos de ESPN.",
+  "description": "Pronósticos estadísticos de la NBA con datos públicos de ESPN.",
   "type": "module",
   "private": true,
   "engines": { "node": ">=20" },

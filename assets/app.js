@@ -1,4 +1,4 @@
-/* Angel Score · interfaz interactiva (sin dependencias). Lee data/*.json generados por GitHub Actions. */
+/* NBA Score · interfaz interactiva (sin dependencias). Lee data/*.json generados por GitHub Actions. */
 (() => {
   'use strict';
 
@@ -14,7 +14,7 @@
   const dayKey = (d) => new Date(d).toLocaleDateString('en-CA');
   const fmtTime = (d) => new Date(d).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
   const fmtDate = (d) => new Date(d).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
-  const SPORT = { soccer: 'Fútbol', basketball: 'Baloncesto' };
+  const SPORT = { basketball: 'NBA' };
   const isMobile = () => window.matchMedia('(max-width: 900px)').matches;
   const html2el = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; };
 
@@ -157,7 +157,7 @@
   const resTag = (g) => (g && RES[g.result] ? `<span class="tag ${RES[g.result][0]}">${RES[g.result][1]}</span>` : '');
   const seg = (k, opts) => `<div class="seg" data-k="${k}"><span class="ind"></span>${opts.map(([v, l]) => `<button class="${S[k] === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const empty = (t, txt) => `<div class="empty">${icon('empty')}<b>${esc(t)}</b>${txt ? `<p>${txt}</p>` : ''}</div>`;
-  const noData = () => empty('Todavía no hay datos', 'En GitHub abre <code>Actions</code> → <code>Actualizar datos de Angel Score</code> → <code>Run workflow</code>. En unos minutos aparecerán los partidos.');
+  const noData = () => empty('Todavía no hay datos', 'En GitHub abre <code>Actions</code> → <code>Actualizar datos de NBA Score</code> → <code>Run workflow</code>. En unos minutos aparecerán los partidos.');
 
   // selecciones de la combinada
   function sel(key, o) { REG.set(key, { key, ...o }); return key; }
@@ -326,6 +326,39 @@
       <div class="fc-body"><div><h3>${esc(p.short)}</h3><div class="who">${esc(who)}</div></div>${rec}
         <div class="fc-foot"><div class="m">${logo(m.leagueLogo)}<span>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</span></div><b>@${odd(p.prob)}</b>${addBtn(key, '')}</div></div></article>`;
   }
+  // Combinada sugerida: líneas con 72%–85%, cuota justa total entre 2 y 3.
+  function safeCombo() {
+    const now = Date.now(), pool = [];
+    for (const m of S.matches) {
+      if (m.state !== 'pre') continue;
+      const t = new Date(m.date).getTime();
+      if (t <= now || t - now > 36 * 36e5) continue;
+      for (const p of m.prediction?.picks || []) if (p.prob >= 0.72 && p.prob <= 0.85) pool.push({ p, m });
+    }
+    pool.sort((a, b) => b.p.prob - a.p.prob);
+    const legs = [], used = {};
+    let prob = 1;
+    // primero una por partido (independientes); si no alcanza, hasta dos
+    for (const maxPerGame of [1, 2]) {
+      for (const x of pool) {
+        if (1 / prob >= 2) break;
+        const who = x.p.player?.id || x.p.team?.id;
+        if (who && legs.some((l) => (l.p.player?.id || l.p.team?.id) === who)) continue;
+        if (legs.includes(x) || (used[x.m.id] || 0) >= maxPerGame || 1 / (prob * x.p.prob) > 3) continue;
+        legs.push(x); used[x.m.id] = (used[x.m.id] || 0) + 1; prob *= x.p.prob;
+      }
+    }
+    return 1 / prob >= 2 ? { legs, prob, sameGame: Object.values(used).some((n) => n > 1) } : null;
+  }
+  function comboBox() {
+    const c = safeCombo();
+    if (!c) return `<div class="sec"><div><h2>Combinada del día</h2></div></div>${empty('Hoy no alcanza para cuota 2', 'No hay suficientes líneas seguras en las próximas 36 horas. Mejor no forzarla.')}`;
+    return `<div class="sec"><div><h2>Combinada del día</h2><p>Líneas bajas, cuota total entre 2 y 3</p></div></div>
+      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b>${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>@${odd(p.prob)}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
+        <div class="tk-sum"><div><small>Probabilidad de acertar todas</small><b>${pct(c.prob)}</b></div><div><small>Cuota justa</small><b>${odd(c.prob)}</b></div></div>
+        <p style="margin:10px 0;color:var(--muted);font-size:13px">Falla ${pct(1 - c.prob)} de las veces según el modelo. Compara con la cuota real de tu casa.${c.sameGame ? ' Hay selecciones del mismo partido: la probabilidad es aproximada.' : ''}</p>
+        <button class="btn" data-use-combo>Usar esta combinada</button></div>`;
+  }
   function probBar(m) {
     const P = m.prediction;
     if (!P) return '';
@@ -353,7 +386,8 @@
     el.innerHTML = `
       <div class="hero rv"><div><h1>Pronósticos con datos, no con corazonadas</h1><p>Desliza entre secciones, ajusta las líneas a tu gusto y arma combinadas. Angel IA revisa cada recomendación después del partido.</p></div>
         <div class="kpis">${kpi(sum?.rate != null ? Math.round(sum.rate * 100) : null, '%', `Acierto histórico${sum?.total ? ` · ${sum.hits}/${sum.total}` : ''}`)}${kpi(sum?.last7?.rate != null ? Math.round(sum.last7.rate * 100) : null, '%', 'Últimos 7 días')}${kpi(active, '', 'Recomendaciones activas')}${kpi(today, '', 'Partidos hoy')}</div></div>
-      <div class="row" style="margin-top:22px">${seg('pickSport', [['all', 'Todo'], ['soccer', 'Fútbol'], ['basketball', 'Baloncesto']])}${seg('pickKind', [['all', 'Todas'], ['player', 'Jugadores'], ['team', 'Equipos']])}</div>
+      ${comboBox()}
+      <div class="row" style="margin-top:22px">${seg('pickKind', [['all', 'Todas'], ['player', 'Jugadores'], ['team', 'Equipos']])}</div>
       ${picks.length ? carousel('top', picks.map(featCard), 'Mejores recomendaciones', 'Desliza o usa las flechas · toca una tarjeta para abrir el partido') : `<div class="sec"><div><h2>Mejores recomendaciones</h2></div></div>${empty('Sin recomendaciones por ahora', 'No hay partidos próximos con datos suficientes para este filtro.')}`}
       ${upcoming.length ? carousel('next', upcoming.map(matchCard), 'Próximos partidos', 'Probabilidades, mercados y jugadores en un toque') : ''}
       ${feed.length ? `<div class="sec"><div><h2>Angel IA dice</h2><p>Lo último que se calificó</p></div><button class="chip" data-tab="ia">Abrir chat</button></div><div class="chat">${feed.map(chatGraded).join('')}</div>` : ''}
@@ -400,8 +434,7 @@
     const st = el.scrollTop;
     el.innerHTML = `
       <div class="sec"><div><h2>Partidos</h2><p>${list.length} ${list.length === 1 ? 'partido' : 'partidos'}${S.q ? ` para “${esc(S.q)}”` : ''}</p></div></div>
-      <div class="row"><div class="field">${icon('search')}<input id="q" type="search" placeholder="Equipo, competición o jugador…" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></div>
-        ${seg('sport', [['all', 'Todo'], ['soccer', 'Fútbol'], ['basketball', 'Baloncesto']])}</div>
+      <div class="row"><div class="field">${icon('search')}<input id="q" type="search" placeholder="Equipo o jugador…" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"></div></div>
       ${S.league ? `<div class="row" style="margin-top:10px"><span class="filter-on">${esc(lg[S.league]?.name || S.league)}<button data-clear-league aria-label="Quitar filtro">${icon('close')}</button></span></div>` : ''}
       ${S.q || S.league ? '' : `<div class="chips" style="margin-top:12px">${days.map((d) => `<button class="chip ${S.day === d ? 'on' : ''}" data-day="${d}">${esc(relDay(d + 'T12:00:00'))}<small>${cnt(d)}</small></button>`).join('')}</div>`}
       ${order.length ? order.map((slug) => {
@@ -475,7 +508,7 @@
           <div class="legend"><span><i></i>Acierto real</span><span><u></u>Probabilidad prometida</span></div></div>
         <div class="box rv"><h3>Por mercado</h3>${mk.map(([n, v]) => `<div class="mk-r"><span>${esc(n)}</span><b>${pct(v.rate)} <small>· ${v.hits}/${v.n}</small></b><div class="meter"><i style="width:${(v.rate || 0) * 100}%"></i></div></div>`).join('')}</div>
       </div>
-      <div class="sec"><div><h2>Recomendaciones calificadas</h2><p>${list.length} registros</p></div><div class="row">${seg('hSport', [['all', 'Todo'], ['soccer', 'Fútbol'], ['basketball', 'Baloncesto']])}${seg('hRes', [['all', 'Todos'], ['hit', 'Aciertos'], ['miss', 'Fallos']])}</div></div>
+      <div class="sec"><div><h2>Recomendaciones calificadas</h2><p>${list.length} registros</p></div><div class="row">${seg('hRes', [['all', 'Todos'], ['hit', 'Aciertos'], ['miss', 'Fallos']])}</div></div>
       <div class="box" style="padding:0">${list.slice(0, S.hLimit).map((h) => `<div class="hr" data-open="${esc(h.eventId)}">${avatar({ player: h.player, team: h.team, homeLogo: h.home.logo, awayLogo: h.away.logo }, 44)}<div><b>${esc(h.label)}</b><small>${esc(h.home.name)} ${esc(h.score || '')} ${esc(h.away.name)} · ${esc(fmtDate(h.date))}</small><small>Real: ${esc(h.text)}</small></div><div class="rt">${resTag(h)}<small>${pct(h.prob)} · @${oddN(h.fair)}</small></div></div>`).join('') || '<div class="empty" style="border:0">Sin registros para este filtro.</div>'}</div>
       ${list.length > S.hLimit ? '<button class="btn more" data-more="hLimit">Ver más</button>' : ''}`;
     animateIn(el);
@@ -532,9 +565,8 @@
     const meta = S.meta;
     const items = [
       ['Datos gratis y automáticos', '<p>Cada 2 horas un proceso en GitHub descarga de ESPN los partidos, resultados, alineaciones, box scores y estadísticas por jugador, además de logos y fotos.</p>'],
-      ['Modelo de fútbol', '<ul><li><b>Goles y resultado:</b> Poisson con ataque y defensa de los últimos 5 partidos, ajustado por localía y suavizado hacia el promedio de la liga.</li><li><b>Córners y tarjetas:</b> binomial negativa, que respeta la variación real de estos eventos.</li><li><b>Jugadores:</b> remates, remates a puerta y gol por partido como titular, ajustados por lo que concede el rival.</li></ul>'],
-      ['Modelo de baloncesto', '<ul><li><b>Ganador, hándicap y total:</b> puntos anotados y recibidos recientes con ventaja de local y distribución normal.</li><li><b>Jugadores:</b> puntos, rebotes, asistencias, triples y PRA de los últimos 8 juegos. Se excluyen las bajas reportadas.</li></ul>'],
-      ['Líneas ajustables', '<p>En cada partido puedes subir o bajar la línea (por ejemplo de 2+ a 3+ remates) y la probabilidad se recalcula al instante con el mismo modelo: 60–65% distribución estadística y 35–40% frecuencia real reciente.</p>'],
+      ['Modelo NBA', '<ul><li><b>Ganador, hándicap y total:</b> puntos anotados y recibidos recientes con ventaja de local y distribución normal.</li><li><b>Jugadores:</b> puntos, rebotes, asistencias, triples y PRA de los últimos 8 juegos. Se excluyen las bajas reportadas.</li></ul>'],
+      ['Líneas ajustables', '<p>En cada partido puedes subir o bajar la línea (por ejemplo de 18,5 a 20,5 puntos) y la probabilidad se recalcula al instante con el mismo modelo: 60–65% distribución estadística y 35–40% frecuencia real reciente.</p>'],
       ['Cuota justa y combinadas', '<p>La cuota justa es 1 ÷ probabilidad. Si la casa paga más, la apuesta tiene valor según el modelo. En la combinada se multiplican las probabilidades y, si escribes la cuota de la casa, ves el valor esperado.</p><p>Las selecciones de un mismo partido están relacionadas entre sí: en ese caso la probabilidad conjunta es aproximada.</p>'],
       ['Angel IA y calificación', `<p>Angel IA resume cada partido con los números del modelo${meta?.ai?.provider === 'gemini' ? ' y los redacta con Gemini' : ''}. Al terminar el partido califica cada recomendación (acierto, fallo o anulada si el jugador no jugó) y alimenta el historial y la calibración.</p>`],
     ];
@@ -827,7 +859,7 @@
   // ================================================================ buscador
   const sbox = $('#search');
   function openSearch() {
-    sbox.innerHTML = `<div class="row"><div class="field">${icon('search')}<input id="sq" type="search" placeholder="Busca equipo, competición o jugador" autocomplete="off" enterkeyhint="search"></div><button class="ibtn" data-close-search aria-label="Cerrar">${icon('close')}</button></div><div class="sr" id="sr"></div>`;
+    sbox.innerHTML = `<div class="row"><div class="field">${icon('search')}<input id="sq" type="search" placeholder="Busca equipo o jugador" autocomplete="off" enterkeyhint="search"></div><button class="ibtn" data-close-search aria-label="Cerrar">${icon('close')}</button></div><div class="sr" id="sr"></div>`;
     sbox.classList.add('on');
     renderSearch('');
     setTimeout(() => $('#sq')?.focus(), 60);
@@ -845,7 +877,7 @@
     if (leagues.length) out.push(`<h4>Competiciones</h4>${leagues.map((l) => `<button class="sr-i" data-sr-league="${esc(l.slug)}">${logo(l.logo, l.name)}<div><b>${esc(l.name)}</b><small>${SPORT[l.sport] || ''} · ${S.matches.filter((m) => m.league === l.slug).length} partidos</small></div></button>`).join('')}`);
     if (teams.size) out.push(`<h4>Equipos</h4>${[...teams.values()].slice(0, 8).map(({ t, n, league }) => `<button class="sr-i" data-sr-team="${esc(t.name)}">${logo(t.logo, t.name)}<div><b>${esc(t.name)}</b><small>${esc(league)} · ${n} ${n === 1 ? 'partido' : 'partidos'}</small></div></button>`).join('')}`);
     if (players.length) out.push(`<h4>Jugadores</h4>${players.slice(0, 8).map(({ p, m }) => `<button class="sr-i" data-open="${esc(m.id)}" data-player="${esc(p.id)}">${avatar({ player: { photo: p.photo, name: p.name, teamLogo: p.teamLogo } }, 34)}<div><b>${esc(p.name)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</small></div></button>`).join('')}`);
-    if (q && !out.length) out.push(empty('Sin resultados', 'Solo aparecen equipos y competiciones con partidos entre ayer y los próximos 3 días.'));
+    if (q && !out.length) out.push(empty('Sin resultados', 'Solo aparecen equipos y jugadores con partidos cercanos.'));
     if (!S.leagues.length) out.push(empty('Todavía no hay datos', ''));
     $('#sr').innerHTML = out.join('');
   }
@@ -866,8 +898,16 @@
     if (t.closest('[data-clear-ticket]')) { TICKET = []; saveTicket(); renderFab(); syncAddButtons(); renderTicket(); return; }
     if (t.closest('[data-copy-ticket]')) {
       const p = TICKET.reduce((s, x) => s * x.prob, 1);
-      const txt = `Combinada Angel Score\n${TICKET.map((x) => `• ${x.label} (${pct(x.prob)})`).join('\n')}\nProbabilidad: ${pct(p, 1)} · cuota justa ${odd(p)}`;
+      const txt = `Combinada NBA Score\n${TICKET.map((x) => `• ${x.label} (${pct(x.prob)})`).join('\n')}\nProbabilidad: ${pct(p, 1)} · cuota justa ${odd(p)}`;
       (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => toast('Combinada copiada'), () => toast('No se pudo copiar'));
+      return;
+    }
+    if (t.closest('[data-use-combo]')) {
+      const c = safeCombo();
+      if (!c) return;
+      TICKET = [];
+      c.legs.forEach(({ p, m }) => toggleTicket(pickSel(p, m)));
+      openTicket();
       return;
     }
     if (t.closest('#searchBtn')) { openSearch(); return; }
@@ -952,13 +992,12 @@
     for (const m of S.matches) { const t = new Date(m.date).getTime(); if (m.state === 'in' || (m.state === 'pre' && t - now < 10 * 6e4 && now - t < 4 * 36e5)) keys.add(`${m.sport}/${m.league}`); }
     if (!keys.size) return;
     const ymd = (d) => d.toLocaleDateString('en-CA').replace(/-/g, '');
-    const range = `${ymd(new Date(now - 864e5))}-${ymd(new Date(now + 864e5))}`;
+    const days = [ymd(new Date(now - 864e5)), ymd(new Date(now))];
     let changed = false;
     for (const key of keys) {
       try {
-        const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${key}/scoreboard?dates=${range}`);
-        if (!r.ok) continue;
-        const j = await r.json(), map = byId();
+        const res = await Promise.all(days.map((d) => fetch(`https://site.api.espn.com/apis/site/v2/sports/${key}/scoreboard?dates=${d}`).then((r) => (r.ok ? r.json() : null))));
+        const j = { events: res.flatMap((x) => x?.events || []) }, map = byId();
         for (const ev of j.events || []) {
           const m = map.get(String(ev.id));
           if (!m) continue;

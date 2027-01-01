@@ -23,15 +23,12 @@ const assert = (c, msg) => { if (!c) { console.error('✘', msg); process.exit(1
 
 run('pre', T);
 let m = read('matches.json');
-const e1 = m.matches.find((x) => x.id === 'E1');
 const b1 = m.matches.find((x) => x.id === 'B1');
-assert(e1?.prediction?.picks?.length > 0, `fútbol: ${e1?.prediction?.picks?.length} recomendaciones`);
-assert(e1.prediction.picks.some((p) => p.kind === 'player'), 'fútbol: hay props de jugador (remates)');
-assert(Math.abs(e1.prediction.markets.result.home + e1.prediction.markets.result.draw + e1.prediction.markets.result.away - 1) < 0.01, 'fútbol: 1X2 suma 100%');
-assert(b1?.prediction?.picks?.length > 0, `baloncesto: ${b1?.prediction?.picks?.length} recomendaciones`);
-assert(!b1.prediction.players.some((p) => p.name === 'Clint Capela'), 'baloncesto: excluye lesionados (Out)');
-assert(e1.prediction.ai?.text, 'Angel IA generó análisis');
-console.log('   ejemplo:', e1.prediction.picks.map((p) => `${p.label} ${(p.prob * 100).toFixed(0)}%`).join(' | '));
+assert(b1?.prediction?.picks?.length > 0, `NBA: ${b1?.prediction?.picks?.length} recomendaciones`);
+assert(b1.prediction.picks.some((p) => p.grade.type === 'teamPoints'), 'hay puntos por equipo');
+assert(b1.prediction.picks.some((p) => p.safe && p.kind === 'player'), 'hay líneas seguras de jugador');
+assert(!b1.prediction.players.some((p) => p.name === 'Clint Capela'), 'excluye lesionados (Out)');
+assert(b1.prediction.ai?.text, 'Angel IA generó análisis');
 console.log('   ejemplo:', b1.prediction.picks.map((p) => `${p.label} ${(p.prob * 100).toFixed(0)}%`).join(' | '));
 
 run('post', new Date(T.getTime() + 30 * 36e5));
@@ -40,6 +37,6 @@ const h = read('history.json');
 assert(h.picks.length > 0, `historial: ${h.picks.length} recomendaciones calificadas`);
 assert(h.picks.every((p) => ['hit', 'miss', 'void'].includes(p.result)), 'cada pick tiene resultado');
 assert(Object.keys(read('ledger.json').entries).length === 0, 'no quedan pendientes');
-assert(m.matches.find((x) => x.id === 'E1').graded?.length > 0, 'el partido terminado muestra sus aciertos');
+assert(m.matches.find((x) => x.id === 'B1').graded?.length > 0, 'el partido terminado muestra sus aciertos');
 console.log('   resumen:', JSON.stringify(h.summary));
 console.log('\nTodo OK · datos de prueba en', dataDir);

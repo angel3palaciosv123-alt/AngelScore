@@ -145,6 +145,15 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
       why: `Total proyectado ${f1(total)} frente a la línea ${f1(ou)}.`, grade: { type: 'totalPoints', side: over ? 'over' : 'under', line: ou } });
   }
 
+  // Puntos por equipo con línea baja (probabilidad cercana al 80%)
+  for (const [side, t, mu] of [['home', H, eh], ['away', A, ea]]) {
+    const s = P.sigmaT * 0.65;
+    const L = Math.floor(mu - 0.84 * s) + 0.5;
+    const p = 1 - normCdf((L - mu) / s);
+    push({ kind: 'team', safe: true, market: 'Puntos del equipo', short: `${t.short} más de ${f1(L)}`, label: `${t.name}: más de ${f1(L)} puntos`, prob: p, team: team(t),
+      why: `Proyección de ${f1(mu)} puntos; la línea queda ${f1(mu - L)} por debajo.`, grade: { type: 'teamPoints', pick: side, line: L } });
+  }
+
   // Props de jugador
   const players = [];
   for (const [t, oppProf] of [[H, away], [A, home]]) {
@@ -178,6 +187,26 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
         }
       }
       players.push(entry);
+      // línea segura de puntos: la más alta con 74% a 85% de probabilidad
+      if (entry.proj.pts >= 12) {
+        const vals = pl.log.map((x) => (x ? x.pts : null)), pv = vals.filter((v) => v != null);
+        const mu = entry.proj.pts, s = entry.sd.pts;
+        for (let L = Math.floor(mu) + 0.5; L >= 7.5; L -= 1) {
+          const pm = 1 - normCdf((L - mu) / s);
+          const hits = pv.filter((v) => v > L).length;
+          const p = 0.6 * pm + 0.4 * ((hits + 2 * pm) / (pv.length + 2));
+          if (p < 0.74) continue;
+          if (p <= 0.85) push({
+            kind: 'player', safe: true, market: 'Puntos', short: `Más de ${f1(L)} puntos`, label: `${pl.name}: más de ${f1(L)} puntos`, prob: p,
+            player: { id: pl.id, name: pl.name, short: pl.short, photo: pl.photo, pos: pl.pos, teamId: t.id, teamName: t.short, teamLogo: t.logo },
+            recent: { values: vals, line: L, hits, games: pv.length },
+            model: { dist: 'normal', stat: 'pts', mu: round(mu, 2), sd: round(s, 2), w: 0.6 },
+            why: `Proyección ${f1(mu)} puntos; superó ${f1(L)} en ${hits} de ${pv.length}.`,
+            grade: { type: 'playerStat', athleteId: pl.id, stat: 'pts', line: L },
+          });
+          break;
+        }
+      }
       const W = { pts: 1.06, pra: 1.03, reb: 1, ast: 1, '3pm': 0.97 };
       cands.sort((a, b) => b.p * W[b.k] - a.p * W[a.k]);
       for (const c of cands.slice(0, 1)) {
@@ -194,7 +223,14 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
   }
   picks.sort((a, b) => b.prob - a.prob);
   let nPlayer = 0;
-  const finalPicks = picks.filter((p) => (p.kind === 'player' ? ++nPlayer <= 5 : true));
+  const seen = new Set();
+  const finalPicks = picks.filter((p) => {
+    const k = `${p.grade.type}:${p.grade.athleteId || p.grade.pick || p.grade.side}:${p.grade.stat || ''}:${p.grade.line ?? ''}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    if (p.safe) return true;
+    return p.kind === 'player' ? ++nPlayer <= 5 : true;
+  });
   finalPicks.forEach((p, i) => { p.id = `${match.id}:${p.grade.type}:${p.grade.athleteId || p.grade.pick || p.grade.side}:${p.grade.line ?? ''}:${i}`; });
 
   return {

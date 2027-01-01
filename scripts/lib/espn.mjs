@@ -3,8 +3,9 @@ import { num } from './stats.mjs';
 
 export const SITE = 'https://site.api.espn.com/apis/site/v2/sports';
 
-export const scoreboardUrl = (sport, league, from, to) =>
-  `${SITE}/${sport}/${league}/scoreboard?dates=${from}-${to}&limit=400`;
+// ESPN rechaza rangos de fechas (YYYYMMDD-YYYYMMDD): se pide un día a la vez.
+export const scoreboardUrl = (sport, league, day) =>
+  `${SITE}/${sport}/${league}/scoreboard?dates=${day}&limit=100`;
 export const summaryUrl = (sport, league, id) => `${SITE}/${sport}/${league}/summary?event=${id}`;
 export const scheduleUrl = (sport, league, teamId) => `${SITE}/${sport}/${league}/teams/${teamId}/schedule`;
 

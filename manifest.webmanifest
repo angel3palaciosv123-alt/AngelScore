@@ -1,7 +1,7 @@
 {
-  "name": "Angel Score",
-  "short_name": "Angel Score",
-  "description": "Pronósticos estadísticos de fútbol y baloncesto",
+  "name": "NBA Score",
+  "short_name": "NBA Score",
+  "description": "Pronósticos estadísticos de la NBA",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f4f7fb",
