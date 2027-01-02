@@ -98,7 +98,7 @@
     tab: 'destacados', pickSport: 'all', pickKind: 'all',
     day: null, sport: 'all', q: '', league: null, closed: new Set(),
     feed: 'all', feedLimit: 40, hSport: 'all', hRes: 'all', hLimit: 30,
-    openId: null, lines: {}, pstat: {}, cs: null, book: '', liveOk: true,
+    openId: null, pteam: 'home', lines: {}, pstat: {}, cs: null, book: '', liveOk: true,
   };
   let TICKET = [];
   try { TICKET = JSON.parse(localStorage.getItem('as_ticket') || '[]'); } catch { TICKET = []; }
@@ -612,6 +612,8 @@
     if (!m) return;
     S.openId = id; S.cs = null;
     const tabIdx = opts.player ? 2 : 0;
+    const tp = opts.player && m.prediction?.players?.find((p) => p.id === opts.player);
+    S.pteam = tp && tp.teamId === m.away.id ? 'away' : 'home';
     renderSheet(m, tabIdx);
     sheet.classList.add('on'); scrim.classList.add('on');
     if (location.hash !== '#p-' + id) history.pushState({ p: id }, '', '#p-' + id);
@@ -815,8 +817,11 @@
   function pgJugadores(m, P) {
     const ps = P.players || [];
     if (!ps.length) return empty('Sin datos de jugadores', 'ESPN no publicó estadísticas individuales suficientes para este partido.');
-    const sect = (t) => { const l = ps.filter((p) => p.teamId === t.id); return l.length ? `<div class="row" style="margin-top:6px">${logo(t.logo)}<h3 style="font-size:17px;font-weight:800">${esc(t.name)}</h3></div>${l.map((p) => playerCard(m, p)).join('')}` : ''; };
-    return `<p style="margin:0;color:var(--muted);font-size:13px">Elige la estadística y mueve la línea con − y +: la probabilidad se recalcula al instante.${m.sport === 'soccer' && !P.lineupsConfirmed ? ' Alineaciones aún sin confirmar.' : ''}</p>${sect(m.home)}${sect(m.away)}`;
+    const teams = [['home', m.home], ['away', m.away]].filter(([, t]) => ps.some((p) => p.teamId === t.id));
+    if (!teams.some(([k]) => k === S.pteam)) S.pteam = teams[0]?.[0] || 'home';
+    const tabs = teams.length > 1 ? seg('pteam', teams.map(([k, t]) => [k, `${logo(t.logo)}<span>${esc(t.short || t.name)}</span>`])) : '';
+    const sects = teams.map(([k, t]) => `<div class="pteam" data-team="${k}"${k === S.pteam ? '' : ' hidden'}>${ps.filter((p) => p.teamId === t.id).map((p) => playerCard(m, p)).join('')}</div>`).join('');
+    return `<p style="margin:0;color:var(--muted);font-size:13px">Elige la estadística y mueve la línea con − y +: la probabilidad se recalcula al instante.${m.sport === 'soccer' && !P.lineupsConfirmed ? ' Alineaciones aún sin confirmar.' : ''}</p>${tabs}${sects}`;
   }
   function rerenderPlayer(sk) {
     const m = byId().get(S.openId);
@@ -955,6 +960,12 @@
     const sg = t.closest('.seg button');
     if (sg) {
       const k = sg.parentElement.dataset.k; S[k] = sg.dataset.v;
+      if (k === 'pteam') {
+        $$('button', sg.parentElement).forEach((b) => b.classList.toggle('on', b === sg));
+        $$('.pteam', sheet).forEach((d) => { d.hidden = d.dataset.team !== S.pteam; });
+        placeSegs(sheet); animateIn(sheet);
+        return;
+      }
       if (k === 'pickSport' || k === 'pickKind') renderDestacados();
       else if (k === 'sport') renderPartidos();
       else { S.hLimit = 30; renderHistorial(); }

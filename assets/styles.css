@@ -304,6 +304,12 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 .pc { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; box-shadow: var(--shadow); }
 .pc.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%, 50% { box-shadow: 0 0 0 3px var(--blue); } }
+.spage .seg:has(img) { display: flex; }
+.seg button:has(img) { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.seg img { width: 20px; height: 20px; flex: none; object-fit: contain; background: #fff; border-radius: 6px; padding: 1px; }
+.pteam { display: flex; flex-direction: column; gap: 12px; }
+.pteam[hidden] { display: none; }
+.pc .av .badge { width: 38%; height: 38%; }
 .pc-h { display: flex; align-items: center; gap: 12px; }
 .pc-h .t { flex: 1; min-width: 0; }
 .pc-h b { font-size: 15.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
