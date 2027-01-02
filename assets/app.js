@@ -98,7 +98,7 @@
     tab: 'destacados', pickSport: 'all', pickKind: 'all',
     day: null, sport: 'all', q: '', league: null, closed: new Set(),
     feed: 'all', feedLimit: 40, hSport: 'all', hRes: 'all', hLimit: 30,
-    openId: null, pteam: 'home', lines: {}, pstat: {}, cs: null, book: '', liveOk: true,
+    openId: null, starters: {}, pteam: 'home', lines: {}, pstat: {}, cs: null, book: '', liveOk: true,
   };
   let TICKET = [];
   try { TICKET = JSON.parse(localStorage.getItem('as_ticket') || '[]'); } catch { TICKET = []; }
@@ -119,11 +119,70 @@
       if (silent && m.updatedAt === S.updatedAt) return;
       Object.assign(S, { matches: m.matches || [], leagues: m.leagues || [], updatedAt: m.updatedAt, history: h, meta, loaded: true, error: null });
       if (!S.day) S.day = defaultDay();
+      S.matches.forEach(applyLineups);
     } catch (err) {
       if (silent) return;
       Object.assign(S, { error: err, loaded: true });
     }
     renderAll();
+  }
+  // Con el quinteto publicado solo quedan los pronósticos de titulares.
+  function applyLineups(m) {
+    const P = m.prediction;
+    if (!P?.lineup) return;
+    P.all ||= { players: P.players || [], picks: P.picks || [] };
+    const set = {};
+    for (const side of ['home', 'away']) {
+      const tid = m[side].id, live = S.starters[m.id]?.[tid], L = P.lineup[side];
+      const ids = live ? live.map((x) => x.id) : L.starterIds || [];
+      if (ids.length !== 5) continue;
+      set[tid] = new Set(ids);
+      L.confirmed = true;
+      if (live) {
+        const names = live.map((x) => x.name || P.all.players.find((p) => p.id === x.id)?.name).filter(Boolean);
+        if (names.length) L.starters = names;
+      }
+    }
+    P.players = P.all.players.filter((p) => !set[p.teamId] || set[p.teamId].has(p.id)).map((p) => ({ ...p, starter: !!set[p.teamId] }));
+    P.picks = P.all.picks.filter((p) => !p.player || !set[p.player.teamId] || set[p.player.teamId].has(p.player.id))
+      .map((p) => (p.player ? { ...p, starter: !!set[p.player.teamId] } : p));
+  }
+  // Quintetos directo de ESPN, sin esperar a que GitHub actualice.
+  const near = (m, now = Date.now()) => { const t = new Date(m.date).getTime(); return m.state === 'in' || (m.state === 'pre' && t - now < 90 * 6e4 && now - t < 4 * 36e5); };
+  const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  async function fetchStarters(m) {
+    const sum = await getJson(`https://site.api.espn.com/apis/site/v2/sports/basketball/${m.league}/summary?event=${m.id}`);
+    const out = {};
+    for (const side of ['home', 'away']) {
+      const tid = m[side].id;
+      const box = (sum?.boxscore?.players || []).find((t) => String(t.team?.id) === tid);
+      let list = (box?.statistics?.[0]?.athletes || []).filter((a) => a.starter).map((a) => ({ id: String(a.athlete?.id), name: a.athlete?.displayName }));
+      if (list.length !== 5) {
+        const core = await getJson(`https://sports.core.api.espn.com/v2/sports/basketball/leagues/${m.league}/events/${m.id}/competitions/${m.id}/competitors/${tid}/roster`);
+        list = (core?.entries || []).filter((e) => e.starter).map((e) => ({ id: String(e.playerId) }));
+      }
+      if (list.length === 5) out[tid] = list;
+    }
+    return out;
+  }
+  async function liveLineups() {
+    if (document.hidden || window.AS_DATA) return;
+    let changed = false, openChanged = false;
+    await Promise.all(S.matches.filter((m) => m.prediction && near(m)).map(async (m) => {
+      const got = await fetchStarters(m);
+      const cur = S.starters[m.id] || {}, next = { ...cur, ...got };
+      if (JSON.stringify(next) === JSON.stringify(cur)) return;
+      S.starters[m.id] = next;
+      applyLineups(byId().get(m.id) || m);
+      changed = true;
+      if (m.id === S.openId) openChanged = true;
+    }));
+    if (!changed) return;
+    renderAll();
+    if (openChanged) {
+      const tab = $$('.stab', sheet).findIndex((b) => b.classList.contains('on'));
+      renderSheet(byId().get(S.openId), Math.max(0, tab));
+    }
   }
   function defaultDay() {
     const days = [...new Set(S.matches.map((m) => dayKey(m.date)))].sort();
@@ -323,7 +382,7 @@
     const rec = p.recent ? `<div>${bars(p.recent.values, p.recent.line)}<div class="bars-cap"><span>Últimos ${p.recent.games}</span><span><b>${p.recent.hits}/${p.recent.games}</b> superó ${dec(p.recent.line)}</span></div></div>` : `<div class="fc-why">${esc(p.why)}</div>`;
     return `<article class="fc rv" data-open="${esc(m.id)}" ${isP ? `data-player="${esc(p.player.id)}"` : ''}>
       <div class="fc-top"><div class="fc-tags"><span class="pill">${esc(p.market)}</span><span class="pill ${esc(p.conf)}">Confianza ${esc(String(p.conf).toLowerCase())}</span></div>${pic}<div class="fc-ring">${ring(p.prob, 74)}</div></div>
-      <div class="fc-body"><div><h3>${esc(p.short)}</h3><div class="who">${esc(who)}</div></div>${rec}
+      <div class="fc-body"><div><h3>${esc(p.short)}</h3><div class="who">${esc(who)}${p.starter ? ' · <span class="st">✓ titular</span>' : ''}</div></div>${rec}
         <div class="fc-foot"><div class="m">${logo(m.leagueLogo)}<span>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</span></div><b>@${odd(p.prob)}</b>${addBtn(key, '')}</div></div></article>`;
   }
   // Combinada sugerida: líneas con 72%–85%, cuota justa total entre 2 y 3.
@@ -354,7 +413,7 @@
     const c = safeCombo();
     if (!c) return `<div class="sec"><div><h2>Combinada del día</h2></div></div>${empty('Hoy no alcanza para cuota 2', 'No hay suficientes líneas seguras en las próximas 36 horas. Mejor no forzarla.')}`;
     return `<div class="sec"><div><h2>Combinada del día</h2><p>Líneas bajas, cuota total entre 2 y 3</p></div></div>
-      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b>${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}${p.player ? (m.prediction.lineup?.home.confirmed && m.prediction.lineup?.away.confirmed ? ' · alineación confirmada' : ' · alineación por confirmar') : ''}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
+      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b class="${p.starter ? 'st' : ''}">${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}${p.player ? (p.starter ? ' · <span class="st">✓ titular</span>' : ' · alineación por confirmar') : ''}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
         <div class="tk-sum"><div><small>Probabilidad de acertar todas</small><b>${pct(c.prob)}</b></div><div><small>${c.real ? 'Cuota real' : 'Cuota estimada'}</small><b>${oddN(c.total)}</b></div></div>
         <p style="margin:10px 0;color:var(--muted);font-size:13px">Falla ${pct(1 - c.prob)} de las veces según el modelo. ${c.real ? 'Confirma la cuota en tu casa antes de apostar.' : 'Sin cuota de casa en todas las selecciones: compárala en Betano.'}${c.sameGame ? ' Hay selecciones del mismo partido: la probabilidad es aproximada.' : ''}</p>
         <button class="btn" data-use-combo>Usar esta combinada</button></div>`;
@@ -679,10 +738,10 @@
   const reviewBox = (m) => (m.review ? `<div class="box ai rv"><div class="ai-who"><div class="ai-ic">${icon('ai')}</div><div><b>Angel IA · Revisión</b><small>Después del partido</small></div></div><p>${esc(m.review.text)}</p></div>` : '');
   function lineupBox(m, P) {
     if (!P.lineup) return '';
-    const line = (label, names) => (names.length ? `<small style="display:block;color:var(--muted)"><b>${label}:</b> ${names.map(esc).join(', ')}</small>` : '');
+    const line = (label, names, cls = '') => (names.length ? `<small class="${cls}" style="display:block;color:var(--muted)"><b>${label}:</b> ${names.map(esc).join(', ')}</small>` : '');
     return `<div class="box rv"><h3>Alineaciones y bajas<small>${P.lineup.home.confirmed && P.lineup.away.confirmed ? 'Quintetos confirmados' : 'Quintetos por confirmar'}</small></h3>${['home', 'away'].map((s) => {
       const l = P.lineup[s];
-      return `<div style="margin-bottom:10px"><b>${esc(m[s].short)}</b>${line('Titulares', l.starters)}${line('No juegan', l.out)}${line('En duda', l.doubt)}${l.out.length + l.doubt.length + l.starters.length ? '' : '<small style="display:block;color:var(--muted)">Sin bajas reportadas.</small>'}</div>`;
+      return `<div style="margin-bottom:10px"><b>${esc(m[s].short)}</b>${line('Titulares', l.starters, l.confirmed ? 'st' : '')}${line('No juegan', l.out)}${line('En duda', l.doubt)}${l.out.length + l.doubt.length + l.starters.length ? '' : '<small style="display:block;color:var(--muted)">Sin bajas reportadas.</small>'}</div>`;
     }).join('')}</div>`;
   }
   function pgResumen(m, P) {
@@ -793,7 +852,7 @@
   function playerCard(m, p) {
     const stats = m.sport === 'soccer' ? ST_S : ST_B;
     const avail = Object.keys(stats).filter((s) => (m.sport === 'soccer' ? p.dist?.[s] : p.sd?.[s]));
-    const head = `<div class="pc-h">${avatar({ player: { photo: p.photo, name: p.name, teamLogo: p.teamLogo } }, 54)}<div class="t"><b>${esc(p.name)}</b><small>${esc(p.teamName || '')}${p.pos ? ' · ' + esc(p.pos) : ''}${p.confirmed ? ' · titular' : ''}${p.min ? ` · ${dec(p.min, 0)} min` : ''}</small></div>`;
+    const head = `<div class="pc-h">${avatar({ player: { photo: p.photo, name: p.name, teamLogo: p.teamLogo } }, 54)}<div class="t"><b class="${p.starter ? 'st' : ''}">${esc(p.name)}</b><small>${esc(p.teamName || '')}${p.pos ? ' · ' + esc(p.pos) : ''}${p.starter ? ' · <span class="st">✓ titular</span>' : ''}${p.min ? ` · ${dec(p.min, 0)} min` : ''}</small></div>`;
     if (!avail.length) {
       const pr = m.sport === 'soccer' ? `remates ${dec(p.proj?.shots)} · a puerta ${dec(p.proj?.sot)}` : `PTS ${dec(p.proj?.pts)} · REB ${dec(p.proj?.reb)} · AST ${dec(p.proj?.ast)}`;
       return `<div class="pc rv" id="pc-${esc(p.id)}">${head}</div><p style="margin:10px 0 0;color:var(--muted);font-size:13px">Proyección: ${pr}</p></div>`;
@@ -812,7 +871,7 @@
     return `<div class="pc rv" id="pc-${esc(p.id)}" data-pc="${esc(sk)}">${head}<div class="pc-p"><b>${pct(r.p)}</b><small>cuota justa ${odd(r.p)}</small></div></div>
       <div class="chips">${avail.map((s) => `<button class="chip ${s === stat ? 'on' : ''}" data-pstat="${esc(sk)}" data-s="${s}">${stats[s]}</button>`).join('')}</div>
       <div class="ln-ctl"><button data-pline="${esc(lk)}" data-d="-1" aria-label="Bajar línea">−</button><div class="val"><b>${esc(cap)}</b><small>Proyección ${dec(r.mu)} · lo logró ${r.hits} de ${r.n}</small></div><button data-pline="${esc(lk)}" data-d="1" aria-label="Subir línea">+</button></div>
-      ${bars(p.recent?.[stat], r.line, r.cmp)}<div class="pc-f"><small>Últimos partidos, del más antiguo al más reciente · línea roja = tu línea</small>${addBtn(key)}</div></div>`;
+      ${bars(p.recent?.[stat], r.line, r.cmp)}<div class="pc-f">${addBtn(key)}</div></div>`;
   }
   function pgJugadores(m, P) {
     const ps = P.players || [];
@@ -1075,9 +1134,12 @@
   load().then(() => {
     requestAnimationFrame(() => goTab(S.tab, false));
     if (startHash.startsWith('p-')) openSheet(startHash.slice(2));
-    live();
+    live(); liveLineups();
   });
-  setInterval(() => load(true), 5 * 6e4);
+  // con partidos en vivo o por empezar, todo se revisa cada minuto
+  let lastLoad = Date.now();
+  setInterval(() => { if (S.matches.some((m) => near(m)) || Date.now() - lastLoad >= 5 * 6e4) { lastLoad = Date.now(); load(true); } }, 60e3);
+  setInterval(liveLineups, 60e3);
   setInterval(live, 60e3);
   setInterval(updStamp, 60e3);
 })();

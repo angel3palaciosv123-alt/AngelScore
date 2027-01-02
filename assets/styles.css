@@ -320,7 +320,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
 .pc-p small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .pc .chips { margin: 12px 0 4px; }
 .pc .chip { padding: 6px 12px; }
-.pc-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+.pc-f { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 10px; }
 .pc-f small { color: var(--muted); font-size: 12.5px; }
 
 .form-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
@@ -486,3 +486,6 @@ h1, h2, h3 { margin: 0; letter-spacing: -.02em; line-height: 1.15; }
   .sh-team img { width: 52px; height: 52px; }
   .kpi .v { font-size: 24px; }
 }
+
+/* titular confirmado */
+b.st, span.st, small.st, small.st b { color: var(--green) !important; font-weight: 700; }

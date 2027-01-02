@@ -182,7 +182,11 @@ await mapLimit(pending, 4, async (e) => {
   const finished = game && (st.completed || game.completed);
   const tooOld = NOW - new Date(e.date) > 10 * 864e5;
   if (!finished && !postponed && !tooOld) return; // aún no hay resultado definitivo
-  const graded = (e.prediction?.picks || []).map((p) => {
+  // quien no salió en el quinteto titular se retira (no cuenta como acierto ni fallo)
+  const starters = {};
+  for (const pl of Object.values(game?.players || {})) if (pl.starter) (starters[pl.teamId] ||= new Set()).add(pl.id);
+  const picks = (e.prediction?.picks || []).filter((p) => !p.player || starters[p.player.teamId]?.size !== 5 || starters[p.player.teamId].has(p.player.id));
+  const graded = picks.map((p) => {
     const g = finished ? gradePick(p, game) : { result: 'void', actual: null, text: postponed ? 'Partido aplazado' : 'Sin resultado' };
     return {
       id: p.id, eventId: e.id, sport: e.sport, league: e.league, leagueName: e.leagueName, date: e.date,

@@ -170,6 +170,8 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, avail }
     const av = avail?.[t.id];
     const ranked = Object.values(pool.pool)
       .map((pl) => ({ pl, played: pl.log.filter(Boolean), minAvg: mean(pl.log.filter(Boolean).map((x) => x.min)) }))
+      // con el quinteto publicado solo se recomiendan titulares
+      .filter((x) => !av?.starters || av.starters.includes(x.pl.id))
       .filter((x) => playerStatus(av, x.pl, !!x.pl.log[0]).eligible && x.played.length >= 4 && (x.minAvg ?? 0) >= P.minMin)
       .sort((a, b) => (b.minAvg ?? 0) - (a.minAvg ?? 0))
       .sort((a, b) => !!av?.starters?.includes(b.pl.id) - !!av?.starters?.includes(a.pl.id))
@@ -238,6 +240,7 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, avail }
     const names = new Map(Object.values(pools?.[t.id]?.pool || {}).map((p) => [p.id, p.name]));
     lineup[side] = {
       confirmed: !!av?.starters,
+      starterIds: av?.starters || [],
       starters: (av?.starters || []).map((id) => names.get(id)).filter(Boolean),
       out: (av?.reports || []).filter((r) => r.level === 'out').map((r) => r.name),
       doubt: (av?.reports || []).filter((r) => r.level === 'doubt' && !av.starters?.includes(r.id)).map((r) => r.name),
