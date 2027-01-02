@@ -1,4 +1,4 @@
-/* NBA Score · interfaz interactiva (sin dependencias). Lee data/*.json generados por GitHub Actions. */
+/* Angel Score · interfaz interactiva (sin dependencias). Lee data/*.json generados por GitHub Actions. */
 (() => {
   'use strict';
 
@@ -216,7 +216,7 @@
   const resTag = (g) => (g && RES[g.result] ? `<span class="tag ${RES[g.result][0]}">${RES[g.result][1]}</span>` : '');
   const seg = (k, opts) => `<div class="seg" data-k="${k}"><span class="ind"></span>${opts.map(([v, l]) => `<button class="${S[k] === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const empty = (t, txt) => `<div class="empty">${icon('empty')}<b>${esc(t)}</b>${txt ? `<p>${txt}</p>` : ''}</div>`;
-  const noData = () => empty('Todavía no hay datos', 'En GitHub abre <code>Actions</code> → <code>Actualizar datos de NBA Score</code> → <code>Run workflow</code>. En unos minutos aparecerán los partidos.');
+  const noData = () => empty('Todavía no hay datos', 'En GitHub abre <code>Actions</code> → <code>Actualizar datos de Angel Score</code> → <code>Run workflow</code>. En unos minutos aparecerán los partidos.');
 
   // selecciones de la combinada
   function sel(key, o) { REG.set(key, { key, ...o }); return key; }
@@ -998,7 +998,7 @@
     if (t.closest('[data-clear-ticket]')) { TICKET = []; saveTicket(); renderFab(); syncAddButtons(); renderTicket(); return; }
     if (t.closest('[data-copy-ticket]')) {
       const p = TICKET.reduce((s, x) => s * x.prob, 1);
-      const txt = `Combinada NBA Score\n${TICKET.map((x) => `• ${x.label} (${pct(x.prob)})`).join('\n')}\nProbabilidad: ${pct(p, 1)} · cuota justa ${odd(p)}`;
+      const txt = `Combinada Angel Score\n${TICKET.map((x) => `• ${x.label} (${pct(x.prob)})`).join('\n')}\nProbabilidad: ${pct(p, 1)} · cuota justa ${odd(p)}`;
       (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => toast('Combinada copiada'), () => toast('No se pudo copiar'));
       return;
     }

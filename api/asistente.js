@@ -1,4 +1,4 @@
-// Asistente de NBA Score (función de Vercel). La clave GEMINI_API_KEY vive en Vercel y nunca llega al navegador.
+// Asistente de Angel Score (función de Vercel). La clave GEMINI_API_KEY vive en Vercel y nunca llega al navegador.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     .map((m) => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: String(m.text || '').slice(0, m.role === 'model' ? 1500 : 400) }] }));
   if (!msgs.length) return res.status(400).json({ error: 'Escribe una pregunta.' });
   try {
-    const system = `Eres "Angel IA", asistente de NBA Score. Responde en español, corto y directo, sin formato markdown.
+    const system = `Eres "Angel IA", asistente de Angel Score. Responde en español, corto y directo, sin formato markdown.
 Usa SOLO los datos del JSON; si algo no está (lesiones, noticias, cuotas), dilo. Las probabilidades son estimaciones del modelo.
 Nunca llames segura a una apuesta ni prometas ganancias. En combinadas, multiplica las probabilidades y di cuánto puede fallar; recomienda apostar solo una parte pequeña del bank.
 Hora actual: ${new Date().toISOString()} (el usuario está en Colombia). DATOS: ${JSON.stringify(await context())}`;

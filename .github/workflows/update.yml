@@ -1,4 +1,4 @@
-name: Actualizar datos de NBA Score
+name: Actualizar datos de Angel Score
 
 on:
   schedule:

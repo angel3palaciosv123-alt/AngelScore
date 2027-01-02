@@ -1,6 +1,6 @@
 {
-  "name": "NBA Score",
-  "short_name": "NBA Score",
+  "name": "Angel Score",
+  "short_name": "Angel Score",
   "description": "Pronósticos estadísticos de la NBA",
   "start_url": "./",
   "display": "standalone",

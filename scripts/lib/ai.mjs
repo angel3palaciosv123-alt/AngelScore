@@ -34,7 +34,7 @@ export function localReview(entry, graded) {
   const ok = graded.filter((g) => g.result === 'hit').length;
   const valid = graded.filter((g) => g.result !== 'void').length;
   const lines = graded.map((g) => `${g.result === 'hit' ? '✔' : g.result === 'miss' ? '✘' : '—'} ${g.label}: ${g.text}`);
-  return { source: 'angel', text: valid ? `NBA Score acertó ${ok} de ${valid} recomendaciones en ${entry.home.short} vs ${entry.away.short}.` : 'Sin recomendaciones calificables.', bullets: lines };
+  return { source: 'angel', text: valid ? `Angel Score acertó ${ok} de ${valid} recomendaciones en ${entry.home.short} vs ${entry.away.short}.` : 'Sin recomendaciones calificables.', bullets: lines };
 }
 
 export const hashPred = (pred) => crypto.createHash('sha1').update(JSON.stringify(pred.picks.map((p) => [p.label, Math.round(p.prob * 100)]))).digest('hex').slice(0, 12);
@@ -49,7 +49,7 @@ export async function geminiPreview(match, pred, { model, apiKey }) {
     jugadores: (pred.players || []).slice(0, 6).map((p) => ({ nombre: p.name, equipo: p.teamName, promedio: p.avg, proyeccion: p.proj })),
     recomendaciones: pred.picks.map((p) => ({ texto: p.label, prob: p.prob, razon: p.why })),
   };
-  const prompt = `Eres "Angel IA", analista de NBA Score. Escribe en español neutro, tono profesional y directo.
+  const prompt = `Eres "Angel IA", analista de Angel Score. Escribe en español neutro, tono profesional y directo.
 Usa SOLO los datos del JSON (no inventes lesiones, noticias ni cifras). No prometas ganancias.
 Devuelve JSON con este formato exacto: {"text": "2 o 3 frases de análisis", "bullets": ["3 a 4 claves cortas"], "risk": "1 frase con el principal riesgo"}.
 DATOS: ${JSON.stringify(compact)}`;

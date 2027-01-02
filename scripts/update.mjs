@@ -1,4 +1,4 @@
-// NBA Score — actualizador de datos.
+// Angel Score — actualizador de datos.
 // Descarga partidos de ESPN, calcula pronósticos, califica los partidos terminados y escribe /data/*.json.
 // Uso: node scripts/update.mjs   (no necesita dependencias, Node 20+)
 import fs from 'node:fs/promises';
@@ -37,7 +37,7 @@ const log = (...a) => console.log(...a);
 // ---------------------------------------------------------------- 1. Partidos
 const from = ymd(new Date(NOW.getTime() - cfg.daysBack * 864e5));
 const to = ymd(new Date(NOW.getTime() + cfg.daysAhead * 864e5));
-log(`NBA Score · ventana ${from} → ${to}`);
+log(`Angel Score · ventana ${from} → ${to}`);
 
 const leagueCfgs = cfg.basketball.map((l) => ({ ...l, sport: 'basketball' }));
 const days = [];
