@@ -26,7 +26,7 @@ export function localPreview(match, pred) {
   if (star) bullets.push(`Anotador principal: ${star.name} (${f1(star.proj.pts)} pts proyectados).`);
   const best = pred.picks?.[0];
   if (best) bullets.push(`Recomendación principal: ${best.label} (${pct(best.prob)}).`);
-  return { source: 'angel', text, bullets, risk: 'Probabilidades estimadas con datos recientes; no son una garantía.' };
+  return { source: 'angel', text, bullets };
 }
 
 /** Resumen post-partido de cómo le fue a cada recomendación. */

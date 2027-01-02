@@ -90,7 +90,6 @@
     { id: 'partidos', label: 'Partidos', icon: 'list' },
     { id: 'ia', label: 'Angel IA', icon: 'ai' },
     { id: 'historial', label: 'Historial', icon: 'chart' },
-    { id: 'metodo', label: 'Cómo funciona', short: 'Método', icon: 'info' },
   ];
   const STABS = ['Resumen', 'Mercados', 'Jugadores', 'Forma', 'Angel IA'];
   const S = {
@@ -576,18 +575,26 @@
   }
 
   // ================================================================ Angel IA (chat)
+  // tarjeta de recomendación de Angel IA
+  function recCard({ open, player, pic, title, sub, prob, odds, why, foot }) {
+    return `<article class="rec rv" data-open="${esc(open)}" ${player ? `data-player="${esc(player)}"` : ''}>
+      <div class="rec-h">${pic}<div class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></div><div class="rec-p"><b>${pct(prob)}</b><small>cuota ${odds}</small></div></div>
+      <div class="meter"><i style="width:${clamp(prob, 0, 1) * 100}%"></i></div>
+      ${why ? `<p>${esc(why)}</p>` : ''}<div class="rec-f">${foot}</div></article>`;
+  }
   function chatGraded(h) {
-    return `<div class="msg"><div class="ai-ic">${icon('ai')}</div><div class="bub typing" data-open="${esc(h.eventId)}"><span class="dots3"><i></i><i></i><i></i></span><div class="content">
-      <p>En <b>${esc(h.home.name)} vs ${esc(h.away.name)}</b> recomendé <b>${esc(h.label)}</b> con ${pct(h.prob)}.</p>
-      <div class="meta"><span>${esc(h.leagueName || '')}</span>·<span>${esc(fmtDate(h.date))}</span>·<span>cuota justa ${oddN(h.fair)}</span></div>
-      <div class="res ${esc(h.result)}">${resTag(h)}<span>${esc(h.text)}${h.score ? ` · final ${esc(h.score)}` : ''}</span></div></div></div></div>`;
+    return recCard({
+      open: h.eventId, pic: avatar({ player: h.player, team: h.team, homeLogo: h.home.logo, awayLogo: h.away.logo }, 46),
+      title: h.label, sub: `${h.home.name} vs ${h.away.name} · ${fmtDate(h.date)}`, prob: h.prob, odds: oddN(h.fair),
+      foot: `${resTag(h)}<span>${esc(h.text)}${h.score ? ` · final ${esc(h.score)}` : ''}</span>`,
+    });
   }
   function chatPending(p, m) {
-    return `<div class="msg"><div class="ai-ic">${icon('ai')}</div><div class="bub typing" data-open="${esc(m.id)}" ${p.player ? `data-player="${esc(p.player.id)}"` : ''}><span class="dots3"><i></i><i></i><i></i></span><div class="content">
-      <p>Para <b>${esc(m.home.short)} vs ${esc(m.away.short)}</b> recomiendo <b>${esc(p.label)}</b> · ${pct(p.prob)}.</p>
-      <div class="meta">${logo(m.leagueLogo)}<span>${esc(when(m))}</span>·<span>cuota justa ${odd(p.prob)}</span></div>
-      <p style="margin-top:8px;font-size:13px;color:var(--ink-2)">${esc(p.why)}</p>
-      <div class="res ${m.state === 'in' ? 'live' : 'pend'}">${m.state === 'in' ? `<span class="tag live">${esc(m.clock || 'En vivo')}</span>` : '<span class="tag pend">Esperando el partido</span>'}${m.state === 'pre' ? addBtn(pickSel(p, m)) : ''}</div></div></div></div>`;
+    return recCard({
+      open: m.id, player: p.player?.id, pic: avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 46),
+      title: p.label, sub: `${m.home.short} vs ${m.away.short} · ${when(m)}`, prob: p.prob, odds: odd(p.prob), why: p.why,
+      foot: m.state === 'in' ? `<span class="tag live">${esc(m.clock || 'En vivo')}</span>` : `<span class="tag pend">Por jugar</span>${m.state === 'pre' ? addBtn(pickSel(p, m)) : ''}`,
+    });
   }
   // chat con el asistente (funciona en Vercel: /api/asistente)
   const CHAT = [];
@@ -716,23 +723,6 @@
     chartRO.observe(fig);
   }
 
-  // ================================================================ Método
-  function renderMetodo() {
-    const meta = S.meta;
-    const items = [
-      ['Datos gratis y automáticos', '<p>Cada 2 horas un proceso en GitHub descarga de ESPN los partidos, resultados, alineaciones, box scores y estadísticas por jugador, además de logos y fotos.</p>'],
-      ['Modelo NBA', '<ul><li><b>Ganador, hándicap y total:</b> puntos anotados y recibidos recientes con ventaja de local y distribución normal.</li><li><b>Jugadores:</b> puntos, rebotes, asistencias, triples y PRA de los últimos 8 juegos. Se excluyen las bajas reportadas.</li></ul>'],
-      ['Líneas ajustables', '<p>En cada partido puedes subir o bajar la línea (por ejemplo de 18,5 a 20,5 puntos) y la probabilidad se recalcula al instante con el mismo modelo: 60–65% distribución estadística y 35–40% frecuencia real reciente.</p>'],
-      ['Cuota justa y combinadas', '<p>La cuota justa es 1 ÷ probabilidad. Si la casa paga más, la apuesta tiene valor según el modelo. En la combinada se multiplican las probabilidades y, si escribes la cuota de la casa, ves el valor esperado.</p><p>Las selecciones de un mismo partido están relacionadas entre sí: en ese caso la probabilidad conjunta es aproximada.</p>'],
-      ['Angel IA y calificación', `<p>Angel IA resume cada partido con los números del modelo${meta?.ai?.provider === 'gemini' ? ' y los redacta con Gemini' : ''}. Al terminar el partido califica cada recomendación (acierto, fallo o anulada si el jugador no jugó) y alimenta el historial y la calibración.</p>`],
-    ];
-    const el = $('#pg-metodo');
-    el.innerHTML = `<div class="prose"><div class="sec"><div><h2>Cómo funciona</h2><p>Todo gratis: datos públicos, cálculo propio y actualización automática.</p></div></div>
-      ${items.map(([t, b], i) => `<details class="acc rv" ${i === 0 ? 'open' : ''}><summary><span class="n">${i + 1}</span>${t}${icon('chev')}</summary><div class="in">${b}</div></details>`).join('')}
-      <p class="legal">Ningún modelo acierta siempre. Úsalo como apoyo, no como garantía. +18.${meta ? `<br>Última actualización: ${esc(new Date(meta.updatedAt).toLocaleString('es-CO'))} · ${meta.matches} partidos · ${meta.predictions} pronósticos.` : ''}</p></div>`;
-    animateIn(el);
-  }
-
   // ================================================================ hoja del partido
   const sheet = $('#sheet'), scrim = $('#scrim');
   function openSheet(id, opts = {}) {
@@ -803,7 +793,7 @@
   }
 
   // ---------- Resumen ----------
-  const aiBox = (ai) => `<div class="box ai rv"><div class="ai-who"><div class="ai-ic">${icon('ai')}</div><div><b>Angel IA · Análisis previo</b><small>${ai.source === 'gemini' ? 'Redactado con Gemini a partir del modelo' : 'Generado a partir del modelo estadístico'}</small></div></div><p>${esc(ai.text)}</p>${ai.bullets?.length ? `<ul>${ai.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${ai.risk ? `<div class="risk">${esc(ai.risk)}</div>` : ''}</div>`;
+  const aiBox = (ai) => `<div class="box ai rv"><div class="ai-who"><div class="ai-ic">${icon('ai')}</div><div><b>Angel IA · Análisis previo</b><small>${ai.source === 'gemini' ? 'Redactado con Gemini a partir del modelo' : 'Generado a partir del modelo estadístico'}</small></div></div><p>${esc(ai.text)}</p>${ai.bullets?.length ? `<ul>${ai.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${ai.risk && ai.source === 'gemini' ? `<div class="risk">${esc(ai.risk)}</div>` : ''}</div>`;
   const reviewBox = (m) => (m.review ? `<div class="box ai rv"><div class="ai-who"><div class="ai-ic">${icon('ai')}</div><div><b>Angel IA · Revisión</b><small>Después del partido</small></div></div><p>${esc(m.review.text)}</p></div>` : '');
   function lineupBox(m, P) {
     if (!P.lineup) return '';
@@ -1193,7 +1183,7 @@
   // ================================================================ inicio
   function renderAll() {
     renderNav();
-    renderDestacados(); renderPartidos(); renderIA(); renderHistorial(); renderMetodo();
+    renderDestacados(); renderPartidos(); renderIA(); renderHistorial();
     renderFab();
   }
   const startHash = location.hash.slice(1);
