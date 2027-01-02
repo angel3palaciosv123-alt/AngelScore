@@ -382,7 +382,7 @@
     const rec = p.recent ? `<div>${bars(p.recent.values, p.recent.line)}<div class="bars-cap"><span>Últimos ${p.recent.games}</span><span><b>${p.recent.hits}/${p.recent.games}</b> superó ${dec(p.recent.line)}</span></div></div>` : `<div class="fc-why">${esc(p.why)}</div>`;
     return `<article class="fc rv" data-open="${esc(m.id)}" ${isP ? `data-player="${esc(p.player.id)}"` : ''}>
       <div class="fc-top"><div class="fc-tags"><span class="pill">${esc(p.market)}</span><span class="pill ${esc(p.conf)}">Confianza ${esc(String(p.conf).toLowerCase())}</span></div>${pic}<div class="fc-ring">${ring(p.prob, 74)}</div></div>
-      <div class="fc-body"><div><h3>${esc(p.short)}</h3><div class="who">${esc(who)}${p.starter ? ' · <span class="st">✓ titular</span>' : ''}</div></div>${rec}
+      <div class="fc-body"><div><h3>${esc(p.short)}</h3><div class="who">${esc(who)}${p.starter ? ' · <span class="st">Titular</span>' : ''}</div></div>${rec}
         <div class="fc-foot"><div class="m">${logo(m.leagueLogo)}<span>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</span></div><b>@${odd(p.prob)}</b>${addBtn(key, '')}</div></div></article>`;
   }
   // Combinada sugerida: líneas con 72%–85%, cuota justa total entre 2 y 3.
@@ -413,7 +413,7 @@
     const c = safeCombo();
     if (!c) return `<div class="sec"><div><h2>Combinada del día</h2></div></div>${empty('Hoy no alcanza para cuota 2', 'No hay suficientes líneas seguras en las próximas 36 horas. Mejor no forzarla.')}`;
     return `<div class="sec"><div><h2>Combinada del día</h2><p>Líneas bajas, cuota total entre 2 y 3</p></div></div>
-      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b class="${p.starter ? 'st' : ''}">${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}${p.player ? (p.starter ? ' · <span class="st">✓ titular</span>' : ' · alineación por confirmar') : ''}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
+      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b class="${p.starter ? 'st' : ''}">${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}${p.player ? (p.starter ? ' · <span class="st">Titular</span>' : ' · alineación por confirmar') : ''}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
         <div class="tk-sum"><div><small>Probabilidad de acertar todas</small><b>${pct(c.prob)}</b></div><div><small>${c.real ? 'Cuota real' : 'Cuota estimada'}</small><b>${oddN(c.total)}</b></div></div>
         <p style="margin:10px 0;color:var(--muted);font-size:13px">Falla ${pct(1 - c.prob)} de las veces según el modelo. ${c.real ? 'Confirma la cuota en tu casa antes de apostar.' : 'Sin cuota de casa en todas las selecciones: compárala en Betano.'}${c.sameGame ? ' Hay selecciones del mismo partido: la probabilidad es aproximada.' : ''}</p>
         <button class="btn" data-use-combo>Usar esta combinada</button></div>`;
@@ -852,7 +852,7 @@
   function playerCard(m, p) {
     const stats = m.sport === 'soccer' ? ST_S : ST_B;
     const avail = Object.keys(stats).filter((s) => (m.sport === 'soccer' ? p.dist?.[s] : p.sd?.[s]));
-    const head = `<div class="pc-h">${avatar({ player: { photo: p.photo, name: p.name, teamLogo: p.teamLogo } }, 54)}<div class="t"><b class="${p.starter ? 'st' : ''}">${esc(p.name)}</b><small>${esc(p.teamName || '')}${p.pos ? ' · ' + esc(p.pos) : ''}${p.starter ? ' · <span class="st">✓ titular</span>' : ''}${p.min ? ` · ${dec(p.min, 0)} min` : ''}</small></div>`;
+    const head = `<div class="pc-h">${avatar({ player: { photo: p.photo, name: p.name, teamLogo: p.teamLogo } }, 54)}<div class="t"><b class="${p.starter ? 'st' : ''}">${esc(p.name)}</b><small>${esc(p.teamName || '')}${p.pos ? ' · ' + esc(p.pos) : ''}${p.starter ? ' · <span class="st">Titular</span>' : ''}${p.min ? ` · ${dec(p.min, 0)} min` : ''}</small></div>`;
     if (!avail.length) {
       const pr = m.sport === 'soccer' ? `remates ${dec(p.proj?.shots)} · a puerta ${dec(p.proj?.sot)}` : `PTS ${dec(p.proj?.pts)} · REB ${dec(p.proj?.reb)} · AST ${dec(p.proj?.ast)}`;
       return `<div class="pc rv" id="pc-${esc(p.id)}">${head}</div><p style="margin:10px 0 0;color:var(--muted);font-size:13px">Proyección: ${pr}</p></div>`;
