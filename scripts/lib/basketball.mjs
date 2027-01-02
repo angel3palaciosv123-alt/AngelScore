@@ -1,6 +1,7 @@
 // Modelo de baloncesto: puntos esperados por eficiencia reciente (normal) y props de jugador.
 import { num, clamp, round, normCdf, recencyMean, mean, sd, fairOdds, confidenceLabel } from './stats.mjs';
 import { logoOf, headshot } from './espn.mjs';
+import { playerStatus } from './availability.mjs';
 
 export const BASKET_PARAMS = {
   nba: { avg: 114, hca: 2.5, sigma: 12, sigmaT: 18, minMin: 20 },
@@ -99,13 +100,20 @@ function parseSpread(details, match) {
   return { side, line: v }; // line negativa = favorito
 }
 
-export function predictBasketball(match, { home, away, leagueAvg, pools, injuries }) {
+export function predictBasketball(match, { home, away, leagueAvg, pools, avail }) {
   const P = paramsFor(match.league);
   const avg = leagueAvg || P.avg;
   const hca = match.neutral ? 0 : P.hca;
   const reg = (x, n) => (x == null ? avg : (x * n + avg * 2) / (n + 2));
-  const eh = (reg(home.pf, home.n) + reg(away.pa, away.n)) / 2 + hca / 2;
-  const ea = (reg(away.pf, away.n) + reg(home.pa, home.n)) / 2 - hca / 2;
+  // puntos que se pierden con las bajas confirmadas (solo una parte: otros los compensan)
+  const missing = (tid) => Math.min(8, Object.values(pools?.[tid]?.pool || {}).reduce((total, pl) => {
+    const played = pl.log.filter(Boolean);
+    if (played.length < 3 || !pl.log.slice(0, 3).some(Boolean)) return total; // si lleva tiempo fuera, ya está en el promedio
+    const st = playerStatus(avail?.[tid], pl, true);
+    return st.gone || st.level === 'out' ? total + 0.3 * mean(played.map((x) => x.pts)) : total;
+  }, 0));
+  const eh = (reg(home.pf, home.n) + reg(away.pa, away.n)) / 2 + hca / 2 - missing(match.home.id);
+  const ea = (reg(away.pf, away.n) + reg(home.pa, home.n)) / 2 - hca / 2 - missing(match.away.id);
   const margin = eh - ea, total = eh + ea;
   const pHome = normCdf(margin / P.sigma);
 
@@ -159,11 +167,12 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
   for (const [t, oppProf] of [[H, away], [A, home]]) {
     const pool = pools[t.id];
     if (!pool || pool.games < 4) continue;
-    const out = new Set((injuries?.[t.id] || []).filter((i) => /out|fuera/i.test(i.status)).map((i) => i.id));
+    const av = avail?.[t.id];
     const ranked = Object.values(pool.pool)
       .map((pl) => ({ pl, played: pl.log.filter(Boolean), minAvg: mean(pl.log.filter(Boolean).map((x) => x.min)) }))
-      .filter((x) => !out.has(x.pl.id) && x.played.length >= 4 && (x.minAvg ?? 0) >= P.minMin && x.pl.log.slice(0, 2).some(Boolean))
+      .filter((x) => playerStatus(av, x.pl, !!x.pl.log[0]).eligible && x.played.length >= 4 && (x.minAvg ?? 0) >= P.minMin)
       .sort((a, b) => (b.minAvg ?? 0) - (a.minAvg ?? 0))
+      .sort((a, b) => !!av?.starters?.includes(b.pl.id) - !!av?.starters?.includes(a.pl.id))
       .slice(0, 5);
     const defF = clamp(reg(oppProf.pa, oppProf.n) / avg, 0.93, 1.07);
     for (const { pl, played, minAvg } of ranked) {
@@ -186,6 +195,7 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
           break;
         }
       }
+      entry.starter = playerStatus(av, pl, true).starter;
       players.push(entry);
       // línea segura de puntos: la más alta con 74% a 85% de probabilidad
       if (entry.proj.pts >= 12) {
@@ -221,6 +231,18 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
       }
     }
   }
+  // estado de alineación para mostrar en la app
+  const lineup = {};
+  for (const [side, t] of [['home', H], ['away', A]]) {
+    const av = avail?.[t.id];
+    const names = new Map(Object.values(pools?.[t.id]?.pool || {}).map((p) => [p.id, p.name]));
+    lineup[side] = {
+      confirmed: !!av?.starters,
+      starters: (av?.starters || []).map((id) => names.get(id)).filter(Boolean),
+      out: (av?.reports || []).filter((r) => r.level === 'out').map((r) => r.name),
+      doubt: (av?.reports || []).filter((r) => r.level === 'doubt' && !av.starters?.includes(r.id)).map((r) => r.name),
+    };
+  }
   picks.sort((a, b) => b.prob - a.prob);
   let nPlayer = 0;
   const seen = new Set();
@@ -236,6 +258,7 @@ export function predictBasketball(match, { home, away, leagueAvg, pools, injurie
   return {
     model: 'normal-v1',
     markets,
+    lineup,
     players,
     form: { home: home.form, away: away.form },
     teamStats: { home: { pf: round(home.pf, 1), pa: round(home.pa, 1), n: home.n }, away: { pf: round(away.pf, 1), pa: round(away.pa, 1), n: away.n } },

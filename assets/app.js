@@ -354,7 +354,7 @@
     const c = safeCombo();
     if (!c) return `<div class="sec"><div><h2>Combinada del día</h2></div></div>${empty('Hoy no alcanza para cuota 2', 'No hay suficientes líneas seguras en las próximas 36 horas. Mejor no forzarla.')}`;
     return `<div class="sec"><div><h2>Combinada del día</h2><p>Líneas bajas, cuota total entre 2 y 3</p></div></div>
-      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b>${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
+      <div class="box">${c.legs.map(({ p, m }) => `<div class="mp" data-open="${esc(m.id)}">${avatar({ player: p.player, team: p.team, homeLogo: m.home.logo, awayLogo: m.away.logo }, 44)}<div><b>${esc(p.label)}</b><small>${esc(m.home.short)} vs ${esc(m.away.short)} · ${esc(when(m))}${p.player ? (m.prediction.lineup?.home.confirmed && m.prediction.lineup?.away.confirmed ? ' · alineación confirmada' : ' · alineación por confirmar') : ''}</small></div><div class="rt"><strong>${pct(p.prob)}</strong><small>${p.odds ? `${oddN(p.odds)} ${esc(p.book)}` : `justa ${odd(p.prob)}`}</small>${addBtn(pickSel(p, m), '')}</div></div>`).join('')}
         <div class="tk-sum"><div><small>Probabilidad de acertar todas</small><b>${pct(c.prob)}</b></div><div><small>${c.real ? 'Cuota real' : 'Cuota estimada'}</small><b>${oddN(c.total)}</b></div></div>
         <p style="margin:10px 0;color:var(--muted);font-size:13px">Falla ${pct(1 - c.prob)} de las veces según el modelo. ${c.real ? 'Confirma la cuota en tu casa antes de apostar.' : 'Sin cuota de casa en todas las selecciones: compárala en Betano.'}${c.sameGame ? ' Hay selecciones del mismo partido: la probabilidad es aproximada.' : ''}</p>
         <button class="btn" data-use-combo>Usar esta combinada</button></div>`;
@@ -675,10 +675,18 @@
   // ---------- Resumen ----------
   const aiBox = (ai) => `<div class="box ai rv"><div class="ai-who"><div class="ai-ic">${icon('ai')}</div><div><b>Angel IA · Análisis previo</b><small>${ai.source === 'gemini' ? 'Redactado con Gemini a partir del modelo' : 'Generado a partir del modelo estadístico'}</small></div></div><p>${esc(ai.text)}</p>${ai.bullets?.length ? `<ul>${ai.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}${ai.risk ? `<div class="risk">${esc(ai.risk)}</div>` : ''}</div>`;
   const reviewBox = (m) => (m.review ? `<div class="box ai rv"><div class="ai-who"><div class="ai-ic">${icon('ai')}</div><div><b>Angel IA · Revisión</b><small>Después del partido</small></div></div><p>${esc(m.review.text)}</p></div>` : '');
+  function lineupBox(m, P) {
+    if (!P.lineup) return '';
+    const line = (label, names) => (names.length ? `<small style="display:block;color:var(--muted)"><b>${label}:</b> ${names.map(esc).join(', ')}</small>` : '');
+    return `<div class="box rv"><h3>Alineaciones y bajas<small>${P.lineup.home.confirmed && P.lineup.away.confirmed ? 'Quintetos confirmados' : 'Quintetos por confirmar'}</small></h3>${['home', 'away'].map((s) => {
+      const l = P.lineup[s];
+      return `<div style="margin-bottom:10px"><b>${esc(m[s].short)}</b>${line('Titulares', l.starters)}${line('No juegan', l.out)}${line('En duda', l.doubt)}${l.out.length + l.doubt.length + l.starters.length ? '' : '<small style="display:block;color:var(--muted)">Sin bajas reportadas.</small>'}</div>`;
+    }).join('')}</div>`;
+  }
   function pgResumen(m, P) {
     const G = new Map((m.graded || []).map((g) => [g.id, g]));
     const k = P.markets;
-    let h = reviewBox(m);
+    let h = reviewBox(m) + (m.state === 'pre' ? lineupBox(m, P) : '');
     h += m.sport === 'soccer'
       ? `<div class="box rv"><h3>Probabilidades<small>Modelo Poisson</small></h3><div class="pbar" style="height:12px"><i class="h" style="width:${k.result.home * 100}%"></i><i class="d" style="width:${k.result.draw * 100}%"></i><i class="a" style="width:${k.result.away * 100}%"></i></div>
         <div class="kv" style="margin-top:12px"><div><b>${pct(k.result.home)}</b><small>Gana ${esc(m.home.short)}</small></div><div><b>${pct(k.result.draw)}</b><small>Empate</small></div><div><b>${pct(k.result.away)}</b><small>Gana ${esc(m.away.short)}</small></div><div><b>${dec(k.xg.home)}–${dec(k.xg.away)}</b><small>Goles esperados</small></div><div><b>${pct(k.btts.yes)}</b><small>Ambos marcan</small></div></div></div>`

@@ -5,10 +5,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getJson, mapLimit, pruneCache, stats as httpStats } from './lib/http.mjs';
-import { scoreboardUrl, summaryUrl, scheduleUrl, parseScoreboard, parseTeamSchedule, parseInjuries, summaryStatus } from './lib/espn.mjs';
+import { scoreboardUrl, summaryUrl, scheduleUrl, parseScoreboard, parseTeamSchedule, summaryStatus } from './lib/espn.mjs';
 import { parseBasketballSummary, buildTeamProfileBK, buildPlayerPoolBK, predictBasketball, paramsFor } from './lib/basketball.mjs';
 import { gradePick, summarizeHistory } from './lib/grading.mjs';
 import { localPreview, localReview, geminiPreview, hashPred } from './lib/ai.mjs';
+import { leagueInjuries, teamAvailability } from './lib/availability.mjs';
 import { fetchOdds, applyOdds } from './lib/odds.mjs';
 import { mean } from './lib/stats.mjs';
 
@@ -83,7 +84,7 @@ async function gatherBasketball(m) {
   const [sh, sa, sum] = await Promise.all([
     getJson(scheduleUrl('basketball', m.league, m.home.id), { ttlMs: 3 * HOUR }),
     getJson(scheduleUrl('basketball', m.league, m.away.id), { ttlMs: 3 * HOUR }),
-    getJson(summaryUrl('basketball', m.league, m.id), { ttlMs: 30 * MIN }),
+    getJson(summaryUrl('basketball', m.league, m.id), { ttlMs: 5 * MIN }),
   ]);
   const rh = parseTeamSchedule(sh, m.home.id).slice(0, 10), ra = parseTeamSchedule(sa, m.away.id).slice(0, 10);
   if (rh.length < 2 || ra.length < 2) return null;
@@ -97,10 +98,14 @@ async function gatherBasketball(m) {
   return {
     home: buildTeamProfileBK(rh), away: buildTeamProfileBK(ra),
     pools: { [m.home.id]: buildPlayerPoolBK(m.home.id, gl(rh)), [m.away.id]: buildPlayerPoolBK(m.away.id, gl(ra)) },
-    injuries: parseInjuries(sum),
+    avail: {
+      [m.home.id]: await teamAvailability(m, m.home.id, sum, injuryList, NOW),
+      [m.away.id]: await teamAvailability(m, m.away.id, sum, injuryList, NOW),
+    },
   };
 }
 
+const injuryList = await leagueInjuries('nba');
 const gathered = await mapLimit(toPredict, 3, async (m) => ({ m, ctx: await gatherBasketball(m) }));
 
 // promedio de puntos de la liga (calibra el modelo con la propia muestra)
@@ -125,6 +130,8 @@ for (const item of gathered) {
   }
 }
 log(`  ${Object.keys(predictions).length} pronósticos listos`);
+const sides = Object.values(predictions).flatMap((p) => [p.lineup.home, p.lineup.away]);
+log(`  alineaciones: ${Object.keys(injuryList).length} equipos en el reporte de bajas, ${sides.reduce((n, s) => n + s.out.length, 0)} bajas, ${sides.reduce((n, s) => n + s.doubt.length, 0)} en duda, ${sides.filter((s) => s.confirmed).length} quintetos confirmados`);
 
 // cuotas reales (solo si existe el secreto ODDS_API_KEY)
 const odds = await readJson('odds.json', {});

@@ -2,7 +2,8 @@ name: Actualizar datos de NBA Score
 
 on:
   schedule:
-    - cron: "7 */2 * * *"
+    - cron: "*/20 16-23,0-3 * * *" # horario de partidos: cada 20 min
+    - cron: "7 4-15/3 * * *"
   push:
     branches: [main]
     paths-ignore: ["data/**", "README.md"]
