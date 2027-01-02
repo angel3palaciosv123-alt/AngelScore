@@ -63,6 +63,7 @@ jobs:
         run: |
           mkdir -p _site
           cp -r index.html manifest.webmanifest assets data _site/
+          mkdir -p _site/scripts/lib && cp scripts/lib/grading.mjs _site/scripts/lib/
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5

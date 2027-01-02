@@ -98,7 +98,7 @@
     tab: 'destacados', pickSport: 'all', pickKind: 'all',
     day: null, sport: 'all', q: '', league: null, closed: new Set(),
     feed: 'all', feedLimit: 40, hSport: 'all', hRes: 'all', hLimit: 30,
-    openId: null, starters: {}, pteam: 'home', lines: {}, pstat: {}, cs: null, book: '', liveOk: true,
+    openId: null, starters: {}, graded: {}, pteam: 'home', lines: {}, pstat: {}, cs: null, book: '', liveOk: true,
   };
   let TICKET = [];
   try { TICKET = JSON.parse(localStorage.getItem('as_ticket') || '[]'); } catch { TICKET = []; }
@@ -120,6 +120,7 @@
       Object.assign(S, { matches: m.matches || [], leagues: m.leagues || [], updatedAt: m.updatedAt, history: h, meta, loaded: true, error: null });
       if (!S.day) S.day = defaultDay();
       S.matches.forEach(applyLineups);
+      applyGrades();
     } catch (err) {
       if (silent) return;
       Object.assign(S, { error: err, loaded: true });
@@ -183,6 +184,74 @@
       const tab = $$('.stab', sheet).findIndex((b) => b.classList.contains('on'));
       renderSheet(byId().get(S.openId), Math.max(0, tab));
     }
+  }
+  // Califica en el navegador los partidos terminados que GitHub todavía no ha procesado.
+  async function gradeNow() {
+    if (document.hidden || window.AS_DATA) return;
+    const due = S.matches.filter((m) => m.prediction && !m.graded?.length && !S.graded[m.id] && Date.now() - new Date(m.date).getTime() > 1.75 * 36e5);
+    if (!due.length) return;
+    let lib;
+    try { lib = await import('../scripts/lib/grading.mjs'); } catch { return; }
+    let changed = false;
+    await Promise.all(due.map(async (m) => {
+      const sum = await getJson(`https://site.api.espn.com/apis/site/v2/sports/basketball/${m.league}/summary?event=${m.id}`);
+      const game = finalGame(sum);
+      if (!game) return;
+      const starters = {};
+      for (const p of Object.values(game.players)) if (p.starter) (starters[p.teamId] ||= new Set()).add(p.id);
+      const score = { home: Object.values(game.teams).find((t) => t.home)?.score, away: Object.values(game.teams).find((t) => !t.home)?.score };
+      const picks = (m.prediction.all?.picks || m.prediction.picks || []).filter((p) => !p.player || starters[p.player.teamId]?.size !== 5 || starters[p.player.teamId].has(p.player.id));
+      S.graded[m.id] = { score, picks: picks.map((p) => {
+        const g = lib.gradePick(p, game);
+        return {
+          id: p.id, eventId: m.id, sport: m.sport, league: m.league, leagueName: m.leagueName, date: m.date,
+          home: { name: m.home.short, logo: m.home.logo }, away: { name: m.away.short, logo: m.away.logo }, score: `${score.home}-${score.away}`,
+          kind: p.kind, market: p.market, label: p.label, short: p.short, prob: p.prob, fair: p.fair, player: p.player || null, team: p.team || null,
+          line: p.grade?.line ?? null, result: g.result, actual: g.actual, text: g.text,
+        };
+      }) };
+      changed = true;
+    }));
+    if (!changed) return;
+    applyGrades(lib);
+    renderAll();
+    if (S.openId && S.graded[S.openId]) renderSheet(byId().get(S.openId), Math.max(0, $$('.stab', sheet).findIndex((b) => b.classList.contains('on'))));
+  }
+  let summarize = null;
+  function applyGrades(lib) {
+    if (lib) summarize = lib.summarizeHistory;
+    const known = new Set(S.history.picks.map((h) => h.id));
+    const extra = [];
+    for (const m of S.matches) {
+      const g = S.graded[m.id];
+      if (!g || m.graded?.length) continue;
+      m.state = 'post'; m.status = 'Final';
+      m.home.score = g.score.home; m.away.score = g.score.away;
+      m.graded = g.picks;
+      extra.push(...g.picks.filter((p) => !known.has(p.id)));
+    }
+    if (!extra.length || !summarize) return;
+    const picks = [...extra, ...S.history.picks].sort((a, b) => new Date(b.date) - new Date(a.date));
+    S.history = { ...S.history, picks, summary: summarize(picks) };
+  }
+  function finalGame(sum) {
+    const comp = sum?.header?.competitions?.[0];
+    if (!comp?.status?.type?.completed) return null;
+    const game = { teams: {}, players: {} };
+    for (const c of comp.competitors || []) game.teams[c.team?.id ?? c.id] = { home: c.homeAway === 'home', score: Number(c.score) };
+    const KEY = { MIN: 'min', PTS: 'pts', REB: 'reb', AST: 'ast', '3PT': '3pm' };
+    for (const t of sum.boxscore?.players || []) for (const block of t.statistics || []) {
+      const labels = block.labels || block.names || [];
+      for (const a of block.athletes || []) {
+        if (!a.athlete?.id) continue;
+        const s = {};
+        (a.stats || []).forEach((v, i) => { const k = KEY[labels[i]]; if (k) s[k] = Number(String(v).split('-')[0]) || 0; });
+        const played = !a.didNotPlay && (a.stats || []).length > 0 && s.min !== 0;
+        if (played) s.pra = (s.pts || 0) + (s.reb || 0) + (s.ast || 0);
+        game.players[a.athlete.id] = { id: String(a.athlete.id), teamId: String(t.team?.id), starter: !!a.starter, played, stats: s };
+      }
+    }
+    return Object.keys(game.players).length ? game : null;
   }
   function defaultDay() {
     const days = [...new Set(S.matches.map((m) => dayKey(m.date)))].sort();
@@ -1134,12 +1203,13 @@
   load().then(() => {
     requestAnimationFrame(() => goTab(S.tab, false));
     if (startHash.startsWith('p-')) openSheet(startHash.slice(2));
-    live(); liveLineups();
+    live(); liveLineups(); gradeNow();
   });
   // con partidos en vivo o por empezar, todo se revisa cada minuto
   let lastLoad = Date.now();
   setInterval(() => { if (S.matches.some((m) => near(m)) || Date.now() - lastLoad >= 5 * 6e4) { lastLoad = Date.now(); load(true); } }, 60e3);
   setInterval(liveLineups, 60e3);
+  setInterval(gradeNow, 60e3);
   setInterval(live, 60e3);
   setInterval(updStamp, 60e3);
 })();
