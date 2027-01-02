@@ -212,7 +212,7 @@
     if (o.team?.logo) return `<div class="av team" style="--a:${size}px">${logo(o.team.logo, o.team.name, 'ph')}</div>`;
     return `<div class="av team" style="--a:${size}px">${logo(o.homeLogo, '', 'ph')}${o.awayLogo ? logo(o.awayLogo, '', 'badge') : ''}</div>`;
   }
-  const RES = { hit: ['hit', '✓ Acertó'], miss: ['miss', '✗ Falló'], void: ['void', 'Anulado'] };
+  const RES = { hit: ['hit', 'Acertó'], miss: ['miss', 'Falló'], void: ['void', 'Anulado'] };
   const resTag = (g) => (g && RES[g.result] ? `<span class="tag ${RES[g.result][0]}">${RES[g.result][1]}</span>` : '');
   const seg = (k, opts) => `<div class="seg" data-k="${k}"><span class="ind"></span>${opts.map(([v, l]) => `<button class="${S[k] === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const empty = (t, txt) => `<div class="empty">${icon('empty')}<b>${esc(t)}</b>${txt ? `<p>${txt}</p>` : ''}</div>`;
